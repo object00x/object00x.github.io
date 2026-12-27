@@ -258,3 +258,43 @@ html,body{background:var(--fog);color:var(--ink)}body{overflow-x:hidden}
 #detail .redesign-stage.zoomed .stage-media{transform:scale(var(--zoom-scale,2.35))}
 #detail .zoom-control:disabled{opacity:.35;cursor:default}
 .item-pagination button:not([disabled]){opacity:1;color:var(--ink)}
+
+/* OBJECT CLASP — the author's original local WOFF2, regular 400. */
+@font-face {
+ font-family:"Object Clasp";
+ src:url("fonts/Object-Clasp.woff2") format("woff2");
+ font-style:normal;
+ font-weight:400;
+ font-display:swap;
+}
+#site-header .wordmark,.product-header .wordmark,#content #item-name,
+.card .meta small .sku-label,#content .spec-table dd.sku-label,#content .mobile-facts dd.sku-label{
+ font-family:"Object Clasp",sans-serif;
+ font-weight:400;
+ font-style:normal;
+ font-kerning:normal;
+ font-feature-settings:"kern" 1,"liga" 1;
+ font-variant-ligatures:common-ligatures;
+ font-synthesis:none;
+ letter-spacing:0;
+ white-space:nowrap;
+ overflow-wrap:normal;
+ word-break:normal;
+}
+#site-header .wordmark,.product-header .wordmark{font-size:clamp(23px,2.2vw,32px);line-height:1}
+.brand-star{font-family:Arial,sans-serif;font-size:clamp(13.11px,1.311vw,19.38px)}
+#detail .redesign-info,.card .meta{container-type:inline-size}
+#content #item-name{font-size:min(clamp(38px,5.15vw,76px),calc(100cqw / var(--sku-width-em,7.5)));line-height:1}
+.card .meta small .sku-label{display:inline-block;font-size:min(11px,calc(100cqw / var(--sku-width-em,7.5)));line-height:1.25}
+#content .spec-table dd.sku-label{font-size:13px}
+#content .mobile-facts dd.sku-label{font-size:11px}
+@media(max-width:1050px){
+ #site-header .wordmark,.product-header .wordmark{font-size:clamp(19px,2.35vw,25px)}
+ .brand-star{font-size:14.25px}
+}
+@media(max-width:820px){
+ #site-header .wordmark,.product-header .wordmark{font-size:clamp(18px,5.45vw,32px)}
+ .brand-star{font-size:14.82px}
+ #content #item-name{font-size:min(clamp(29px,10.08vw,58px),calc(100cqw / var(--sku-width-em,7.5)));line-height:1.04}
+}
+@media(max-width:360px){.brand-star{font-size:13.11px}}

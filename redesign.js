@@ -3,6 +3,8 @@
 let currentGroup='ALL',selected=null,shot=0,frameList=[],lastCard=null,activeSection='object',accordionOpen=new Set(),returnHash='#catalog',closingByRoute=false,zoomed=false;
 const tabs=[['object','ОБЪЕКТ'],['anatomy','АНАТОМИЯ'],['dimensions','РАЗМЕРЫ'],['details','ДЕТАЛИ']];
 const navLabel=g=>g==='ALL'?'ALL OBJECTS':g;
+const claspAdvance={"-":0.384,".":0.218,"/":0.415,"0":0.628,"1":0.398,"2":0.59,"3":0.578,"4":0.584,"5":0.58,"6":0.59,"7":0.562,"8":0.586,"9":0.59,"A":0.717,"B":0.66,"C":0.717,"D":0.705,"E":0.602,"F":0.577,"G":0.739,"H":0.688,"I":0.233,"J":0.545,"K":0.688,"L":0.561,"M":0.802,"N":0.688,"O":0.754,"P":0.636,"Q":0.754,"R":0.666,"S":0.604,"T":0.628,"U":0.686,"V":0.689,"W":0.995,"X":0.68,"Y":0.651,"Z":0.644,"_":0.575};
+const skuWidth=id=>[...id.toUpperCase()].reduce((sum,c)=>sum+(claspAdvance[c]??1),.16);
 const stars='<span class="star-decoration" aria-hidden="true">✦✦✦✦</span>';
 const category=x=>{
  const g=(x.rawGroup||x.group||'').trim().toUpperCase();
@@ -60,7 +62,7 @@ function renderGrid(){
   if(vs.every(isSold))picture.insertAdjacentHTML('beforeend',soldBadge());
   card.append(picture);
   const meta=document.createElement('div');meta.className='meta';
-  meta.innerHTML='<small>'+safe(x.id)+(multi?' / '+vs.length+' ЦВЕТА':'')+'</small><strong>'+(multi?'MACE DROP LONG':safe(x.name))+'</strong>'+
+  meta.innerHTML='<small><span class="sku-label" style="--sku-width-em:'+skuWidth(x.id)+'">'+safe(x.id)+'</span>'+(multi?' / '+vs.length+' ЦВЕТА':'')+'</small><strong>'+(multi?'MACE DROP LONG':safe(x.name))+'</strong>'+
    (multi?'<span class="chips">'+vs.map(gem).join('')+'</span>':'')+'<span class="price">'+(different?'от ':'')+money(price)+(pair(x)?' / пара':'')+'</span><small class="stock">'+safe(state)+'</small>';
   card.append(meta);
   card.onclick=()=>{lastCard=card;returnHash=routeHash(currentGroup);if(location.hash==='#item='+encodeURIComponent(x.id))openItem(x);else location.hash='item='+encodeURIComponent(x.id)};
@@ -244,7 +246,7 @@ function buildSections(x){
  }
  const mobileMeta=document.createElement('div');mobileMeta.className='mobile-meta';
  const facts=document.createElement('dl');facts.className='mobile-facts';
- for(const [a,b] of [['Материалы',labelMat(x)],['Коллекция',category(x)],['Артикул',x.id],['Наличие',available(x)]]){const row=document.createElement('div');row.className='spec';row.innerHTML='<dt>'+safe(a)+'</dt><dd>'+safe(b)+'</dd>';facts.append(row)}
+ for(const [a,b] of [['Материалы',labelMat(x)],['Коллекция',category(x)],['Артикул',x.id],['Наличие',available(x)]]){const row=document.createElement('div');row.className='spec';row.innerHTML='<dt>'+safe(a)+'</dt><dd'+(a==='Артикул'?' class="sku-label"':'')+'>'+safe(b)+'</dd>';facts.append(row)}
  const share=document.createElement('button');share.className='mobile-share';share.textContent='SHARE / ПОДЕЛИТЬСЯ ↗';share.onclick=()=>shareCatalog(selected);
  mobileMeta.append(facts,share);mob.append(mobileMeta);
  return shell
@@ -253,14 +255,14 @@ function infoPanel(x){
  const vs=similar(x),multi=vs.length>1,mat=labelMat(x),sold=isSold(x);
  const action=x.status==='В наличии'?'Заказать':x.status==='Под заказ'?'Обсудить заказ':'Уточнить наличие';
  const text='Здравствуйте! Интересует '+x.id+' '+x.name+'.';
- const info=document.createElement('section');info.className='info redesign-info';
+ const info=document.createElement('section');info.className='info redesign-info';info.style.setProperty('--sku-width-em',String(skuWidth(x.id)));
  const title=long(x)?'MACE DROP LONG':x.name;
  info.innerHTML='<div class="product-category">'+safe(category(x))+stars+'</div><h1 id="item-name" tabindex="-1">'+safe(x.id)+'</h1><h2 class="model-name">'+safe(title)+'</h2>'+
  '<div class="purchase-price"><span class="amount">'+money(x.price)+'</span> <small>/ '+(pair(x)?'пара':'1 серьга')+'</small></div>'+
  '<div class="product-description">'+safe(mat)+'</div>'+
  (multi?'<div class="color-block"><div class="color-title">ЦВЕТ / CRYSTAL</div><div class="colors">'+vs.map(v=>'<button class="color" aria-pressed="'+(x.id===v.id)+'" aria-label="'+safe(tone(v)[0])+'">'+gem(v)+'<span>'+safe(tone(v)[0])+'</span></button>').join('')+'</div></div>':'')+
  '<div class="purchase-action">'+(sold?'<span class="sold-action">SOLD / ПРОДАНО</span>':'<a class="order" href="https://t.me/kk_visage?text='+encodeURIComponent(text)+'" target="_blank" rel="noopener">'+action+' <span class="telegram-label">в Telegram →</span></a>')+'</div>'+
- '<dl class="spec-table"><div class="spec"><dt>Материалы</dt><dd>'+safe(mat)+'</dd></div><div class="spec"><dt>Коллекция</dt><dd>'+safe(category(x))+'</dd></div><div class="spec"><dt>Артикул</dt><dd>'+safe(x.id)+'</dd></div><div class="spec"><dt>Наличие</dt><dd>'+safe(available(x))+'</dd></div></dl>'+
+ '<dl class="spec-table"><div class="spec"><dt>Материалы</dt><dd>'+safe(mat)+'</dd></div><div class="spec"><dt>Коллекция</dt><dd>'+safe(category(x))+'</dd></div><div class="spec"><dt>Артикул</dt><dd class="sku-label">'+safe(x.id)+'</dd></div><div class="spec"><dt>Наличие</dt><dd>'+safe(available(x))+'</dd></div></dl>'+
  '<button class="shareitem">SHARE / ПОДЕЛИТЬСЯ ↗</button>';
  info.querySelectorAll('.color').forEach((b,i)=>b.onclick=()=>{if(vs[i].id===x.id)return;openItem(vs[i],0,true);history.replaceState(null,'','#item='+encodeURIComponent(vs[i].id));detail.querySelectorAll('.color')[i]?.focus({preventScroll:true})});
  info.querySelector('.shareitem').onclick=()=>shareCatalog(selected);
