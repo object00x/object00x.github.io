@@ -146,7 +146,7 @@ function frameElement(x,f,mode='thumb'){
  if(!rect){host.append(im);return host}
  const [cx,cy,w,h]=rect;
  const windowEl=document.createElement('div');windowEl.className='crop-window';
- if(f.pixels&&mode!=='thumb')windowEl.style.setProperty('--native-width',Math.floor(f.pixels[0]/1.25)+'px');
+ if(f.pixels&&mode!=='thumb'){const density=Math.min(1.65,Math.max(1.25,devicePixelRatio||1));windowEl.style.setProperty('--native-width',Math.floor(f.pixels[0]/density)+'px')}
  im.style.width=100/w+'%';im.style.height=100/h+'%';im.style.left=-100*cx/w+'%';im.style.top=-100*cy/h+'%';
  const ratio=()=>{if(im.naturalHeight)windowEl.style.setProperty('--ratio',String((im.naturalWidth*w)/(im.naturalHeight*h)))};
  im.addEventListener('load',ratio,{once:true});ratio();windowEl.append(im);host.append(windowEl);return host
@@ -164,10 +164,16 @@ function setFrame(n){
  $('figure-count').textContent=pad(shot+1)+' / '+pad(frameList.length)
 }
 function allowableZoom(){
- const f=frameList[shot],crop=$('stage')?.querySelector('.stage-media .crop-window');
- if(!f?.pixels||!crop)return 2.35;
- // Use the untransformed crop dimensions; never invent pixels by excessive scaling.
- return Math.max(1,Math.min(2.35,f.pixels[0]/Math.max(1,crop.offsetWidth),f.pixels[1]/Math.max(1,crop.offsetHeight)))
+ const f=frameList[shot],stage=$('stage'),crop=stage?.querySelector('.stage-media .crop-window');
+ const minDensity=(devicePixelRatio||1)>1.5?1.25:1;
+ if(f?.pixels&&crop){
+  // Size zoom to the true source crop, including dense iPhone/Android displays.
+  return Math.max(1,Math.min(2.35,f.pixels[0]/Math.max(1,crop.offsetWidth)/minDensity,f.pixels[1]/Math.max(1,crop.offsetHeight)/minDensity))
+ }
+ const im=stage?.querySelector('.stage-media img');
+ if(!im?.naturalWidth||!im?.naturalHeight)return 1;
+ const fit=Math.min(im.clientWidth/im.naturalWidth,im.clientHeight/im.naturalHeight);
+ return Math.max(1,Math.min(2.35,1/Math.max(.0001,fit)/minDensity))
 }
 function updateZoomControl(){
  const stage=$('stage'),button=stage?.querySelector('.zoom-control');if(!button||zoomed)return;
@@ -245,7 +251,7 @@ function anatomyPanel(x){
  if(parts(x).length){
   // Keep the approved MACE DROP labels and explanatory copy, in the original order.
   box.classList.add('mace-map');
-  const im=imgFor(x,x.img);im.className='map-photo';box.append(im);
+  const im=imgFor(x,frontPhoto(x));im.className='map-photo';box.append(im);
   const note=document.createElement('div');note.className='map-caption';note.textContent=parts(x)[0][2];
   parts(x).forEach(([y,title,copy],i)=>{
    const b=document.createElement('button');b.className='map-pin';b.style.top=y+'%';b.textContent=title;b.setAttribute('aria-pressed',String(i===0));
