@@ -188,9 +188,9 @@ function anatomyPanel(x){
 function dimensionsPanel(x){
  const box=document.createElement('div');box.className='diagram-box dimensions-box';
  if(long(x)){drawDimensions(box,imgFor(x,x.img),x,'dimensions');return box}
- // OBJECT.003: measurements explicitly supplied by the author in the original catalog discussion.
- const length=x.length||x.mat.match(/Длина\s*:?\s*([\d.,]+\s*(?:см|мм))/i)?.[1]||(x.id==='OBJECT.003'?'110 мм':'');
- const width=x.id==='OBJECT.003'?'20 мм':'';
+ // Confirmed measurements: OBJECT.001 from the author's published product sheet (9 × 2 cm); OBJECT.003 from the original catalog discussion.
+ const length=x.length||x.mat.match(/Длина\s*:?\s*([\d.,]+\s*(?:см|мм))/i)?.[1]||({'OBJECT.001':'90 мм','OBJECT.003':'110 мм'}[x.id]||'');
+ const width=['OBJECT.001','OBJECT.003'].includes(x.id)?'20 мм':'';
  if(length){
   box.classList.add('generic-dimensions');
   const wrap=document.createElement('div');wrap.className='measure-figure';wrap.append(imgFor(x,frontPhoto(x),'diagram-photo'));
