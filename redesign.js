@@ -1,0 +1,258 @@
+/* OBJECT.00X / archive interface. All inventory and photographs continue to come
+   from the existing Sheet and immutable archive assets; no invented product facts. */
+let currentGroup='ALL',selected=null,shot=0,frameList=[],lastCard=null,activeSection='object',accordionOpen=new Set(),returnHash='#catalog',closingByRoute=false,zoomed=false;
+const tabs=[['object','ОБЪЕКТ'],['anatomy','АНАТОМИЯ'],['dimensions','РАЗМЕРЫ'],['details','ДЕТАЛИ']];
+const navLabel=g=>g==='ALL'?'ALL OBJECTS':g;
+const stars='<span class="star-decoration" aria-hidden="true">✦✦✦✦</span>';
+const category=x=>{
+ const g=(x.rawGroup||x.group||'').trim().toUpperCase();
+ if(g==='STUDIO EXCLUSIVE'||(x.id.startsWith('SE.')&&g===studioGroup))return 'STUDIO EXCLUSIVE';
+ return normalizeGroup(g);
+};
+const isSold=x=>/^продан/i.test(x.status||'');
+const labelMat=x=>x.mat.replace(/\s*Длина\s*:?\s*[\d.,]+\s*(мм|см)\.?/i,'').replace(/\.$/,'').replace(/титановый пирсинг/gi,'Титан пирсинг');
+const routeHash=g=>g==='ALL'?'#catalog':'#collection='+encodeURIComponent(g);
+const logo=document.querySelector('#site-header .brand img');
+$('product-logo').src=logo.src;
+function toggleMenu(header,open){
+ const btn=header.querySelector('.nav-toggle');
+ btn.setAttribute('aria-expanded',String(open));header.classList.toggle('menu-open',open);
+}
+document.querySelectorAll('.nav-toggle').forEach(b=>b.onclick=()=>toggleMenu(b.parentElement,b.getAttribute('aria-expanded')!=='true'));
+function renderNav(){
+ for(const n of [nav,$('product-nav')]){
+  n.replaceChildren();
+  for(const g of groups){
+   const b=document.createElement('a');b.href=routeHash(g);b.textContent=navLabel(g);b.className='nav-link'+(!aboutOpen&&(n===nav?currentGroup:(selected?category(selected):currentGroup))===g?' active':'');
+   if(!aboutOpen&&(n===nav?currentGroup:(selected?category(selected):currentGroup))===g)b.setAttribute('aria-current','page');
+   b.onclick=()=>{toggleMenu(n.parentElement,false);if(location.hash===b.hash){closeForNavigation();setAbout(false);show(g);catalogSection.scrollIntoView()}};
+   n.append(b);
+  }
+  const a=document.createElement('a');a.className='nav-link about-tab'+(aboutOpen?' active':'');a.href='#about';a.textContent='ОБ АВТОРЕ';if(aboutOpen)a.setAttribute('aria-current','page');a.onclick=()=>toggleMenu(n.parentElement,false);n.append(a);
+ }
+}
+function renderGrid(){
+ if(aboutOpen)return;
+ const list=items.filter(x=>currentGroup==='ALL'||category(x)===currentGroup);
+ const seen=new Set(),shown=[];
+ for(const x of list){
+  const key=long(x)?'long/'+x.group:x.id;
+  if(seen.has(key))continue;seen.add(key);shown.push(x)
+ }
+ $('desc').textContent=currentGroup==='ALL'?'Авторские украшения':navLabel(currentGroup);
+ $('count').textContent=pad(shown.length)+' / OBJECTS';
+ const fragment=document.createDocumentFragment();
+ for(const x of shown){
+  const vs=similar(x),multi=vs.length>1;
+  const card=document.createElement('button');card.className='card'+(x.id.startsWith('SE.')?' se':'');card.dataset.item=x.id;
+  const price=Math.min(...vs.map(v=>v.price)),different=vs.some(v=>v.price!==price);
+  const state=vs.every(v=>available(v)===available(x))?available(x):'Наличие по цветам';
+  const picture=document.createElement('div');picture.className='catalog-image';
+  const im=new Image();im.loading='lazy';im.alt=x.name;im.src=frontPhoto(x);picture.append(im);
+  if(vs.every(isSold))picture.insertAdjacentHTML('beforeend',soldBadge());
+  card.append(picture);
+  const meta=document.createElement('div');meta.className='meta';
+  meta.innerHTML='<small>'+safe(x.id)+(multi?' / '+vs.length+' ЦВЕТА':'')+'</small><strong>'+(multi?'MACE DROP LONG':safe(x.name))+'</strong>'+
+   (multi?'<span class="chips">'+vs.map(gem).join('')+'</span>':'')+'<span class="price">'+(different?'от ':'')+money(price)+(pair(x)?' / пара':'')+'</span><small class="stock">'+safe(state)+'</small>';
+  card.append(meta);
+  card.onclick=()=>{lastCard=card;returnHash=routeHash(currentGroup);if(location.hash==='#item='+encodeURIComponent(x.id))openItem(x);else location.hash='item='+encodeURIComponent(x.id)};
+  fragment.append(card)
+ }
+ if(!shown.length){const empty=document.createElement('p');empty.className='catalog-empty micro';empty.textContent='В этой коллекции пока нет опубликованных объектов.';fragment.append(empty)}
+ grid.replaceChildren(fragment)
+}
+function show(g){if(aboutOpen)return;currentGroup=g;renderNav();renderGrid();if(location.hash.startsWith('#collection='))requestAnimationFrame(()=>catalogSection.scrollIntoView())}
+function soldBadge(){return '<span class="sold-badge" aria-label="Продано"><i></i><i></i><i></i><i></i>SOLD</span>'}
+function imgFor(x,source=frontPhoto(x),cls=''){const im=new Image();im.className=cls;im.alt=x.name;im.src=source;return im}
+function macroFrames(x){
+ const auditedExtra={'OMI.015':'Omi015.PNG','OMI.016':'Omi016.PNG','OMI.017':'Omi017.PNG','OMI.018':'Omi018.PNG'};
+ const known=originalItems.find(v=>v.id===x.id)?.img===x.img||(auditedExtra[x.id]&&x.img==='https://object00x.github.io/'+auditedExtra[x.id]);
+ const approved=known?realDetails[x.id]:null,entries=known&&typeof macroCropData!=='undefined'?macroCropData[x.id]||[]:[];
+ if(entries.length)return entries.filter(e=>e.source!=='detail'||approved).map((e,i)=>({src:e.source==='detail'?approved:frontPhoto(x),rect:e.rect,label:'Деталь '+pad(i+1),kind:e.source}));
+ return approved?[{src:approved,rect:[0,0,1,1],kind:'detail',label:'Деталь 01'}]:[]
+}
+function galleryFrames(x){
+ const result=[{src:frontPhoto(x),label:'Объект',kind:'front'}];
+ result.push(...macroFrames(x));
+ for(const [key,label] of [['side','Сбоку'],['back','Сзади'],['macro','Макро']])if(x[key]&&!result.some(f=>f.src===x[key]))result.push({src:x[key],label,kind:'extra'});
+ return result
+}
+function frameElement(x,f){
+ const host=document.createElement('div');host.className='media-frame '+(f.rect?'is-crop':'whole-frame');
+ const im=imgFor(x,f.src,f.kind==='detail'||f.kind==='extra'?'no-mask':'');
+ im.alt=x.name+' / '+f.label;im.draggable=false;
+ if(!f.rect){host.append(im);return host}
+ const [cx,cy,w,h]=f.rect;
+ const windowEl=document.createElement('div');windowEl.className='crop-window';
+ im.style.width=100/w+'%';im.style.height=100/h+'%';im.style.left=-100*cx/w+'%';im.style.top=-100*cy/h+'%';
+ const ratio=()=>{if(im.naturalHeight)windowEl.style.setProperty('--ratio',String((im.naturalWidth*w)/(im.naturalHeight*h)))};
+ im.addEventListener('load',ratio,{once:true});ratio();windowEl.append(im);host.append(windowEl);return host
+}
+function setFrame(n){
+ if(!frameList.length)return;
+ shot=(n+frameList.length)%frameList.length;zoomed=false;
+ const stage=$('stage'),f=frameList[shot];
+ stage.querySelector('.stage-media').replaceChildren(frameElement(selected,f));
+ stage.classList.remove('zoomed');
+ stage.querySelector('.zoom-control').textContent='⤢';stage.querySelector('.zoom-control').setAttribute('aria-label','Увеличить фотографию');
+ stage.querySelectorAll('.dot').forEach((el,i)=>el.setAttribute('aria-current',i===shot?'true':'false'));
+ document.querySelectorAll('#thumbs .thumb').forEach(el=>el.setAttribute('aria-pressed',String(Number(el.dataset.frame)===shot)));
+ $('figure-count').textContent=pad(shot+1)+' / '+pad(frameList.length)
+}
+function toggleZoom(e){
+ const stage=$('stage'),media=stage.querySelector('.stage-media');zoomed=!zoomed;
+ if(e&&zoomed){const r=media.getBoundingClientRect();media.style.transformOrigin=(e.clientX-r.left)/r.width*100+'% '+(e.clientY-r.top)/r.height*100+'%'}else media.style.transformOrigin='center';
+ stage.classList.toggle('zoomed',zoomed);stage.querySelector('.zoom-control').textContent=zoomed?'−':'⤢';stage.querySelector('.zoom-control').setAttribute('aria-label',zoomed?'Уменьшить фотографию':'Увеличить фотографию');
+}
+function createGallery(x){
+ frameList=galleryFrames(x);
+ const viewer=document.createElement('section');viewer.className='viewer redesign-viewer';viewer.setAttribute('aria-label','Галерея фотографий');
+ viewer.innerHTML='<div class="thumbs" id="thumbs"></div><div class="stage redesign-stage" id="stage"><div class="stage-media"></div>'+
+ (isSold(x)?soldBadge():'')+
+ '<button class="gallery-arrow prev" aria-label="Предыдущая фотография">‹</button><button class="gallery-arrow next" aria-label="Следующая фотография">›</button>'+
+ '<div class="gallery-dots" aria-label="Кадры галереи"></div><span class="figure-count" id="figure-count" aria-live="polite"></span><button class="zoom-control" aria-label="Увеличить фотографию">⤢</button></div>';
+ const thumbs=viewer.querySelector('#thumbs'),dots=viewer.querySelector('.gallery-dots');
+ frameList.forEach((f,i)=>{
+  const b=document.createElement('button');b.type='button';b.className='thumb'+(i===0?' whole-thumb':'');b.dataset.frame=i;b.setAttribute('aria-label',f.label);b.append(frameElement(x,f));b.onclick=()=>setFrame(i);thumbs.append(b);
+  const d=document.createElement('button');d.className='dot';d.setAttribute('aria-label',f.label);d.onclick=()=>setFrame(i);dots.append(d)
+ });
+ const stage=viewer.querySelector('#stage'),media=viewer.querySelector('.stage-media');
+ stage.querySelector('.prev').onclick=()=>setFrame(shot-1);stage.querySelector('.next').onclick=()=>setFrame(shot+1);
+ stage.querySelector('.zoom-control').onclick=()=>toggleZoom();
+ let start=null,swiped=false;
+ media.addEventListener('pointerdown',e=>{start=[e.clientX,e.clientY];swiped=false});
+ media.addEventListener('pointercancel',()=>start=null);
+ media.addEventListener('pointerup',e=>{if(!start)return;const dx=e.clientX-start[0],dy=e.clientY-start[1];start=null;if(Math.abs(dx)>35&&Math.abs(dx)>Math.abs(dy)){swiped=true;setFrame(shot+(dx<0?1:-1));setTimeout(()=>swiped=false,350)}});
+ media.onclick=e=>{if(!swiped)toggleZoom(e)};
+ return viewer
+}
+function sectionTitle(label){const h=document.createElement('h3');h.className='panel-kicker';h.textContent=label;return h}
+function fallbackNote(txt){const p=document.createElement('p');p.className='missing-note';p.textContent=txt;return p}
+function anatomyPanel(x){
+ const box=document.createElement('div');box.className='diagram-box anatomy-box';
+ if(long(x)){drawDimensions(box,imgFor(x,x.img),x,'anatomy');return box}
+ if(parts(x).length){
+  // Keep the approved MACE DROP labels and explanatory copy, in the original order.
+  box.classList.add('mace-map');
+  const im=imgFor(x,x.img);im.className='map-photo';box.append(im);
+  const note=document.createElement('div');note.className='map-caption';note.textContent=parts(x)[0][2];
+  parts(x).forEach(([y,title,copy],i)=>{
+   const b=document.createElement('button');b.className='map-pin';b.style.top=y+'%';b.textContent=title;b.setAttribute('aria-pressed',String(i===0));
+   b.onclick=()=>{box.querySelectorAll('.map-pin').forEach(p=>p.setAttribute('aria-pressed',String(p===b)));note.textContent=copy};box.append(b)
+  });box.append(note);return box
+ }
+ box.classList.add('unmapped');
+ box.append(imgFor(x,frontPhoto(x),'diagram-photo'));
+ const info=document.createElement('div');info.className='unmapped-copy';
+ const mat=labelMat(x);
+ info.innerHTML='<strong>МАТЕРИАЛЫ</strong><p>'+safe(mat)+'</p>';
+ info.append(fallbackNote('Точное расположение материалов на схеме уточняется.'));box.append(info);
+ return box
+}
+function dimensionsPanel(x){
+ const box=document.createElement('div');box.className='diagram-box dimensions-box';
+ if(long(x)){drawDimensions(box,imgFor(x,x.img),x,'dimensions');return box}
+ // OBJECT.003: measurements explicitly supplied by the author in the original catalog discussion.
+ const length=x.length||x.mat.match(/Длина\s*:?\s*([\d.,]+\s*(?:см|мм))/i)?.[1]||(x.id==='OBJECT.003'?'110 мм':'');
+ const width=x.id==='OBJECT.003'?'20 мм':'';
+ if(length){
+  box.classList.add('generic-dimensions');
+  const wrap=document.createElement('div');wrap.className='measure-figure';wrap.append(imgFor(x,frontPhoto(x),'diagram-photo'));
+  const line=document.createElement('div');line.className='vertical-dimension';line.innerHTML='<span>'+safe(length)+'</span>';wrap.append(line);
+  if(width){const h=document.createElement('div');h.className='horizontal-dimension';h.innerHTML='<span>'+safe(width)+'</span>';wrap.append(h)}
+  box.append(wrap);if(!width)box.append(fallbackNote('Ширина уточняется.'));return box
+ }
+ box.classList.add('unmapped');
+ box.append(imgFor(x,frontPhoto(x),'diagram-photo'));box.append(fallbackNote('Фактические размеры уточняются.'));return box
+}
+function detailsPanel(x){
+ const box=document.createElement('div');box.className='macro-grid';
+ const frames=macroFrames(x);
+ frames.forEach((f,i)=>{const b=document.createElement('button');b.className='macro-tile';b.setAttribute('aria-label',f.label+' — открыть фото');b.append(frameElement(x,f));b.onclick=()=>{setFrame(i+1);$('stage').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};box.append(b)});
+ if(!frames.length)box.append(fallbackNote('Макрофотографии уточняются.'));
+ else if(frames.length<4)box.append(fallbackNote('Дополнительные ракурсы уточняются.'));
+ return box
+}
+function frontPanel(x){const box=document.createElement('div');box.className='front-panel';box.append(imgFor(x,frontPhoto(x),'diagram-photo'));return box}
+function panelContent(x,key){
+ if(key==='anatomy')return anatomyPanel(x);
+ if(key==='dimensions')return dimensionsPanel(x);
+ if(key==='details')return detailsPanel(x);
+ return frontPanel(x)
+}
+function objectOverview(x){
+ const wrap=document.createElement('div');wrap.className='object-overview';
+ for(const key of ['anatomy','dimensions','details']){
+  const panel=document.createElement('section');panel.className='overview-panel';
+  panel.append(sectionTitle(tabs.find(v=>v[0]===key)[1]),panelContent(x,key));wrap.append(panel)
+ }
+ return wrap
+}
+function renderSection(){
+ const area=$('desktop-panel');if(!area)return;
+ area.replaceChildren(activeSection==='object'?objectOverview(selected):panelContent(selected,activeSection));
+ document.querySelectorAll('.section-tabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.section===activeSection)));
+ area.setAttribute('aria-labelledby','tab-'+activeSection)
+}
+function buildSections(x){
+ const shell=document.createElement('section');shell.className='product-sections';
+ shell.innerHTML='<div class="desktop-sections"><div class="section-tabs" role="tablist" aria-label="Информация об изделии"></div><div id="desktop-panel" class="section-panel" role="tabpanel"></div></div><div class="mobile-sections"></div>';
+ const tablist=shell.querySelector('.section-tabs'),mob=shell.querySelector('.mobile-sections');
+ for(const [key,label] of tabs){
+  const b=document.createElement('button');b.id='tab-'+key;b.dataset.section=key;b.setAttribute('role','tab');b.setAttribute('aria-controls','desktop-panel');b.textContent=label;b.onclick=()=>{activeSection=key;if(key==='object')setFrame(0);renderSection()};tablist.append(b);
+  const item=document.createElement('section');item.className='accordion-item';
+  const header=document.createElement('button');header.className='accordion-trigger';header.setAttribute('aria-controls','accordion-'+key);header.innerHTML='<span>'+label+'</span><span class="accordion-sign" aria-hidden="true">+</span>';
+  const content=document.createElement('div');content.className='accordion-panel';content.id='accordion-'+key;
+  const toggle=open=>{header.setAttribute('aria-expanded',String(open));header.querySelector('.accordion-sign').textContent=open?'−':'+';content.hidden=!open;if(open){accordionOpen.add(key);if(!content.firstChild)content.append(panelContent(x,key))}else accordionOpen.delete(key)};
+  header.onclick=()=>toggle(header.getAttribute('aria-expanded')!=='true');item.append(header,content);mob.append(item);toggle(accordionOpen.has(key))
+ }
+ const mobileMeta=document.createElement('div');mobileMeta.className='mobile-meta';
+ const facts=document.createElement('dl');facts.className='mobile-facts';
+ for(const [a,b] of [['Материалы',labelMat(x)],['Коллекция',category(x)],['Артикул',x.id],['Наличие',available(x)]]){const row=document.createElement('div');row.className='spec';row.innerHTML='<dt>'+safe(a)+'</dt><dd>'+safe(b)+'</dd>';facts.append(row)}
+ const share=document.createElement('button');share.className='mobile-share';share.textContent='SHARE / ПОДЕЛИТЬСЯ ↗';share.onclick=()=>shareCatalog(selected);
+ mobileMeta.append(facts,share);mob.append(mobileMeta);
+ return shell
+}
+function infoPanel(x){
+ const vs=similar(x),multi=vs.length>1,mat=labelMat(x),sold=isSold(x);
+ const action=x.status==='В наличии'?'Заказать':x.status==='Под заказ'?'Обсудить заказ':'Уточнить наличие';
+ const text='Здравствуйте! Интересует '+x.id+' '+x.name+'.';
+ const info=document.createElement('section');info.className='info redesign-info';
+ const title=long(x)?'MACE DROP LONG':x.name;
+ info.innerHTML='<div class="product-category">'+safe(category(x))+stars+'</div><h1 id="item-name" tabindex="-1">'+safe(x.id)+'</h1><h2 class="model-name">'+safe(title)+'</h2>'+
+ '<div class="purchase-price"><span class="amount">'+money(x.price)+'</span> <small>/ '+(pair(x)?'пара':'1 серьга')+'</small></div>'+
+ '<div class="product-description">'+safe(mat)+'</div>'+
+ (multi?'<div class="color-block"><div class="color-title">ЦВЕТ / CRYSTAL</div><div class="colors">'+vs.map(v=>'<button class="color" aria-pressed="'+(x.id===v.id)+'" aria-label="'+safe(tone(v)[0])+'">'+gem(v)+'<span>'+safe(tone(v)[0])+'</span></button>').join('')+'</div></div>':'')+
+ '<div class="purchase-action">'+(sold?'<span class="sold-action">SOLD / ПРОДАНО</span>':'<a class="order" href="https://t.me/kk_visage?text='+encodeURIComponent(text)+'" target="_blank" rel="noopener">'+action+' <span class="telegram-label">в Telegram →</span></a>')+'</div>'+
+ '<dl class="spec-table"><div class="spec"><dt>Материалы</dt><dd>'+safe(mat)+'</dd></div><div class="spec"><dt>Коллекция</dt><dd>'+safe(category(x))+'</dd></div><div class="spec"><dt>Артикул</dt><dd>'+safe(x.id)+'</dd></div><div class="spec"><dt>Наличие</dt><dd>'+safe(available(x))+'</dd></div></dl>'+
+ '<button class="shareitem">SHARE / ПОДЕЛИТЬСЯ ↗</button>';
+ info.querySelectorAll('.color').forEach((b,i)=>b.onclick=()=>{if(vs[i].id===x.id)return;openItem(vs[i],0,true);history.replaceState(null,'','#item='+encodeURIComponent(vs[i].id));detail.querySelectorAll('.color')[i]?.focus({preventScroll:true})});
+ info.querySelector('.shareitem').onclick=()=>shareCatalog(selected);
+ return info
+}
+function openItem(x,view=0,refresh=false){
+ const newItem=!detail.open||(!refresh&&selected?.id!==x.id);
+ if(newItem){activeSection='object';accordionOpen=new Set();if(!lastCard)returnHash=routeHash(currentGroup)}
+ const scroll=detail.scrollTop;
+ selected=x;detail.dataset.item=x.id;
+ renderNav();toggleMenu(detail.querySelector('.product-header'),false);
+ const content=$('content');content.replaceChildren();
+ const top=document.createElement('div');top.className='product-top';
+ top.append(createGallery(x),infoPanel(x));content.append(top,buildSections(x));
+ if(!detail.open){detail.showModal();$('item-name').focus({preventScroll:true})}
+ setFrame(typeof view==='number'?view:0);renderSection();
+ detail.scrollTop=newItem?0:scroll;
+}
+function closeForNavigation(){if(detail.open){closingByRoute=true;detail.close()}}
+$('close').onclick=()=>detail.close();
+detail.onclose=()=>{
+ if(detail.open)return;
+ $('content').replaceChildren();selected=null;
+ if(!closingByRoute&&location.hash.startsWith('#item=')){history.replaceState(null,'',returnHash);route()}
+ closingByRoute=false;
+ if(lastCard?.isConnected)lastCard.focus({preventScroll:true});lastCard=null
+};
+detail.onkeydown=e=>{
+ if(e.target.closest('.section-tabs,.accordion-trigger,.colors'))return;
+ if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();setFrame(shot+(e.key==='ArrowLeft'?-1:1))}
+};
