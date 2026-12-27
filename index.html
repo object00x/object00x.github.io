@@ -159,6 +159,10 @@ const gem=x=>'<i aria-hidden="true" class="gem '+tone(x)[0]+'"></i>';
 function safe(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const url=v=>{try{const u=new URL(String(v||'').trim());return u.protocol==='https:'?u.href:''}catch{return ''}};
 const originalItems=items.slice();
+// Master photos are presentation-only. Preserve the existing anatomy and secondary gallery images.
+const masterPhotoIds=new Set(["OBJECT.001","OBJECT.002","OBJECT.003","OBJECT.004","OBJECT.005","OBJECT.006","OBJECT.007","OBJECT.008","OBJECT.009","OMI.001","OMI.002","OMI.003","OMI.004","OMI.005","OMI.006","OMI.007","OMI.008","OMI.009","OMI.010","OMI.011","OMI.012","OMI.013","OMI.014"]);
+const frontPhoto=x=>masterPhotoIds.has(x.id)&&x.img===originalItems.find(v=>v.id===x.id)?.img?'master-photo/'+x.id+'.svg':x.img;
+
 let currentGroup='ALL',onBody=false,selected=null,shot='front',slideList=[],frame=0,lastCard=null;
 const views=document.createElement('div');views.id='views';
 views.innerHTML='<button>OBJECT</button><button>ON BODY / НА УХЕ</button>';
@@ -191,7 +195,7 @@ function renderGrid(){
   '<span class="price">'+(different?'от ':'')+money(price)+(pair(x)?' / пара':'')+'</span><small class="stock">'+safe(state)+'</small></div>';
   const photo=card.firstChild;
   if(onBody){photo.className='look';photo.onerror=()=>{photo.onerror=null;photo.className='';photo.src=x.img}}
-  photo.src=onBody?visual(x):x.img;
+  photo.src=onBody?visual(x):frontPhoto(x);
   card.onclick=()=>{lastCard=card;openItem(x,onBody?'body':'front')};fragment.append(card)
  }
  grid.replaceChildren(fragment)
@@ -359,7 +363,7 @@ function displayShot(view,refresh=false){
   const rotate=n=>{frame=(n+urls.length)%urls.length;im.src=urls[frame];counter.textContent='↔ 360° · '+pad(frame+1)+' / '+pad(urls.length)};
   advance=d=>rotate(frame+d);rotate(frame)
  }else{
-  const im=image(x,source||x.img,source?'extra':'main '+key);
+  const im=image(x,source||(key==='front'?frontPhoto(x):x.img),source?'extra':'main '+key);
   im.style.setProperty('--focus',long(x)?'50% 34%':'50% 48%');sc.append(im);
   if(key==='detail'&&source)stage.classList.add('true-detail');
   if(map&&long(x))drawDimensions(sc,im,x);
