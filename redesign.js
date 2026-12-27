@@ -16,6 +16,38 @@ const labelMat=x=>x.mat.replace(/\s*Длина\s*:?\s*[\d.,]+\s*(мм|см)\.?/i
 const routeHash=g=>g==='ALL'?'#catalog':'#collection='+encodeURIComponent(g);
 const logo=document.querySelector('#site-header .brand img');
 $('product-logo').src=logo.src;
+// Play the supplied, silent 1.5-second chrome emblem on the first mobile header view.
+const mobileHeaderMedia=matchMedia('(max-width:820px)');
+const reduceHeaderMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let headerAnimationStarted=false,headerObserver=null;
+function playMobileEmblem(){
+ if(headerAnimationStarted||!mobileHeaderMedia.matches||detail.open||location.hash.startsWith('#item='))return;
+ const holder=document.querySelector('#site-header .mobile-emblem');
+ if(!holder)return;
+ const bounds=holder.getBoundingClientRect();
+ // Safari pauses autoplay when the media is off screen. Start on its first visible header view.
+ if(bounds.height<=0||Math.min(innerHeight,bounds.bottom)-Math.max(0,bounds.top)<bounds.height*.5)return;
+ headerAnimationStarted=true;headerObserver?.disconnect();
+ if(reduceHeaderMotion.matches)return;
+ const video=document.createElement('video');video.muted=true;video.defaultMuted=true;video.playsInline=true;
+ video.setAttribute('muted','');video.setAttribute('playsinline','');video.setAttribute('aria-hidden','true');
+ video.disablePictureInPicture=true;video.preload='auto';video.poster='header/clasp-still.png';
+ let failSafe;
+ const finish=()=>{clearTimeout(failSafe);video.pause();video.remove()};
+ video.addEventListener('ended',finish,{once:true});video.addEventListener('error',finish,{once:true});
+ // Autoplay restrictions or a stalled decoder must never leave the animation blank.
+ video.addEventListener('playing',()=>{clearTimeout(failSafe);failSafe=setTimeout(finish,Math.max(500,(1.5-video.currentTime)*1000+1200))},{once:true});
+ holder.append(video);video.src='header/clasp-light.mp4';
+ failSafe=setTimeout(finish,5000);
+ video.play().catch(finish);
+}
+const onMobileHeaderChange=()=>playMobileEmblem();
+if(mobileHeaderMedia.addEventListener)mobileHeaderMedia.addEventListener('change',onMobileHeaderChange);
+else mobileHeaderMedia.addListener(onMobileHeaderChange);
+detail.addEventListener('close',()=>requestAnimationFrame(playMobileEmblem));
+if('IntersectionObserver' in window){headerObserver=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting&&e.intersectionRatio>=.5))playMobileEmblem()},{threshold:.5});headerObserver.observe(document.querySelector('#site-header'))}
+requestAnimationFrame(playMobileEmblem);
+
 function toggleMenu(header,open){
  const btn=header.querySelector('.nav-toggle');
  btn.setAttribute('aria-expanded',String(open));header.classList.toggle('menu-open',open);
@@ -44,7 +76,10 @@ function catalogCards(group=currentGroup){
  // Display the three LONG colors together immediately after the original MACE DROP.
  const base=shown.findIndex(x=>x.id==='OBJECT.001'),model=shown.findIndex(long);
  if(base>=0&&model>=0&&model!==base+1){const [entry]=shown.splice(model,1);shown.splice(shown.findIndex(x=>x.id==='OBJECT.001')+1,0,entry)}
- return shown
+ // Keep the native catalog order within each group; never hide a sold listing.
+ // A multi-color model is sold only if all of its variants are sold.
+ const soldCard=x=>similar(x).every(isSold);
+ return [...shown.filter(x=>!soldCard(x)),...shown.filter(soldCard)]
 }
 function renderGrid(){
  if(aboutOpen)return;
