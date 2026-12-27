@@ -16,7 +16,7 @@ const labelMat=x=>x.mat.replace(/\s*Длина\s*:?\s*[\d.,]+\s*(мм|см)\.?/i
 const routeHash=g=>g==='ALL'?'#catalog':'#collection='+encodeURIComponent(g);
 const logo=document.querySelector('#site-header .brand img');
 $('product-logo').src=logo.src;
-// Play the supplied, silent 1.5-second chrome emblem on the first mobile header view.
+// Loop the supplied, silent 1.5-second chrome emblem on the first mobile header view.
 const mobileHeaderMedia=matchMedia('(max-width:820px)');
 const reduceHeaderMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let headerAnimationStarted=false,headerObserver=null;
@@ -29,16 +29,20 @@ function playMobileEmblem(){
  if(bounds.height<=0||Math.min(innerHeight,bounds.bottom)-Math.max(0,bounds.top)<bounds.height*.5)return;
  headerAnimationStarted=true;headerObserver?.disconnect();
  if(reduceHeaderMotion.matches)return;
- const video=document.createElement('video');video.muted=true;video.defaultMuted=true;video.playsInline=true;
+ const video=document.createElement('video');video.muted=true;video.defaultMuted=true;video.playsInline=true;video.loop=true;video.setAttribute('loop','');
  video.setAttribute('muted','');video.setAttribute('playsinline','');video.setAttribute('aria-hidden','true');
  video.disablePictureInPicture=true;video.preload='auto';video.poster='header/clasp-still.png';
  let failSafe;
  const finish=()=>{clearTimeout(failSafe);video.pause();video.remove()};
- video.addEventListener('ended',finish,{once:true});video.addEventListener('error',finish,{once:true});
- // Autoplay restrictions or a stalled decoder must never leave the animation blank.
- video.addEventListener('playing',()=>{clearTimeout(failSafe);failSafe=setTimeout(finish,Math.max(500,(1.5-video.currentTime)*1000+1200))},{once:true});
- holder.append(video);video.src='header/clasp-light.mp4';
- failSafe=setTimeout(finish,5000);
+ video.addEventListener('error',finish,{once:true});
+ // Keep a static poster when autoplay is denied or stalls. Regular time updates keep a healthy loop running.
+ const watch=()=>{clearTimeout(failSafe);failSafe=setTimeout(()=>{
+  const r=holder.getBoundingClientRect();
+  if(document.hidden||r.bottom<=0||r.top>=innerHeight){watch();return}
+  finish()
+ },5000)};
+ video.addEventListener('playing',watch);video.addEventListener('timeupdate',watch);
+ holder.append(video);video.src='header/clasp-light.mp4';watch();
  video.play().catch(finish);
 }
 const onMobileHeaderChange=()=>playMobileEmblem();
@@ -79,7 +83,7 @@ function catalogCards(group=currentGroup){
  // Keep the native catalog order within each group; never hide a sold listing.
  // A multi-color model is sold only if all of its variants are sold.
  const soldCard=x=>similar(x).every(isSold);
- return [...shown.filter(x=>!soldCard(x)),...shown.filter(soldCard)]
+ return [...shown.filter(x=>x.newRelease&&!soldCard(x)),...shown.filter(x=>!x.newRelease&&!soldCard(x)),...shown.filter(soldCard)]
 }
 function renderGrid(){
  if(aboutOpen)return;
@@ -95,6 +99,7 @@ function renderGrid(){
   const picture=document.createElement('div');picture.className='catalog-image';
   const im=new Image();im.loading='lazy';im.alt=x.name;im.src=frontPhoto(x);picture.append(im);
   if(vs.every(isSold))picture.insertAdjacentHTML('beforeend',soldBadge());
+  else if(x.newRelease)picture.insertAdjacentHTML('beforeend','<span class="new-badge">NEW</span>');
   card.append(picture);
   const meta=document.createElement('div');meta.className='meta';
   meta.innerHTML='<small><span class="sku-label" style="--sku-width-em:'+skuWidth(x.id)+'">'+safe(x.id)+'</span>'+(multi?' / '+vs.length+' ЦВЕТА':'')+'</small><strong>'+(multi?'MACE DROP LONG':safe(x.name))+'</strong>'+
@@ -109,7 +114,16 @@ function renderGrid(){
 function show(g){if(aboutOpen)return;currentGroup=g;renderNav();renderGrid();if(location.hash.startsWith('#collection='))requestAnimationFrame(()=>catalogSection.scrollIntoView())}
 function soldBadge(){return '<span class="sold-badge" aria-label="Продано"><i></i><i></i><i></i><i></i>SOLD</span>'}
 function imgFor(x,source=frontPhoto(x),cls=''){const im=new Image();im.className=cls;im.alt=x.name;im.src=source;return im}
+const spineSource=x=>x.id==='OBJECT.013'&&x.img==='https://object00x.github.io/SpineDrop.png';
+// Crops will be supplied by the approved original photo, not generated.
+const spineDetailFrames=[
+ {src:'details/spine/01.png',label:'Конго и крепление',pixels:[440,440]},
+ {src:'details/spine/02.png',label:'Переплетение цепей и сферы',pixels:[440,440]},
+ {src:'details/spine/03.png',label:'Шипы и пирсинг',pixels:[440,440]},
+ {src:'details/spine/04.png',label:'Нижний удлинённый шип',pixels:[440,440]}
+];
 function macroFrames(x){
+ if(spineSource(x))return spineDetailFrames.map(f=>({...f,rect:[0,0,1,1],stageRect:[0,0,1,1],kind:'detail'}));
  const auditedExtra={'OMI.015':'Omi015.PNG','OMI.016':'Omi016.PNG','OMI.017':'Omi017.PNG','OMI.018':'Omi018.PNG'};
  const known=originalItems.find(v=>v.id===x.id)?.img===x.img||(auditedExtra[x.id]&&x.img==='https://object00x.github.io/'+auditedExtra[x.id]);
  const approved=known?realDetails[x.id]:null,entries=known&&typeof macroCropData!=='undefined'?macroCropData[x.id]||[]:[];
@@ -201,8 +215,32 @@ function createGallery(x){
 }
 function sectionTitle(label){const h=document.createElement('h3');h.className='panel-kicker';h.textContent=label;return h}
 function fallbackNote(txt){const p=document.createElement('p');p.className='missing-note';p.textContent=txt;return p}
+// Original photograph coordinates, normalized against its full 1122 × 1402 canvas.
+const spineAnatomy=[
+ [.46435,.07989,'01 / КОНГО','Основа серьги.'],
+ [.55437,.17832,'02 / СОЕДИНИТЕЛЬНОЕ КОЛЬЦО','Крепление подвески.'],
+ [.51515,.40656,'03 / ПЛЕТЕНИЕ','Переплетение цепей разного калибра.'],
+ [.56417,.67618,'04 / ПИРСИНГ','Металлические сферы и миниатюрные шипы.'],
+ [.50089,.87161,'05 / ШИП','Удлинённый подвижный элемент.']
+];
+function spineAnatomyPanel(x,box){
+ box.classList.add('spine-map');
+ const photo=document.createElement('div');photo.className='spine-photo-area';photo.append(imgFor(x,frontPhoto(x),'spine-map-photo'));box.append(photo);
+ const pins=document.createElement('div');pins.className='spine-pins';box.append(pins);
+ const note=document.createElement('div');note.className='spine-caption';note.setAttribute('aria-live','polite');note.textContent=spineAnatomy[0][3];
+ spineAnatomy.forEach(([px,py,title,copy],i)=>{
+  const b=document.createElement('button');b.type='button';b.className='spine-pin';
+  // The mapped image has a height of 82cqh and preserves its full original canvas.
+  b.style.setProperty('--pin-x','calc(24.5cqw + '+((px-.5)*82*1122/1402)+'cqh)');
+  b.style.setProperty('--pin-y',(py*100)+'%');
+  b.innerHTML='<span class="spine-pin-line" aria-hidden="true"></span><span class="spine-pin-label">'+safe(title)+'</span>';
+  b.setAttribute('aria-pressed',String(i===0));b.onclick=()=>{pins.querySelectorAll('.spine-pin').forEach(p=>p.setAttribute('aria-pressed',String(p===b)));note.textContent=copy};pins.append(b);
+ });
+ box.append(note);return box
+}
 function anatomyPanel(x){
  const box=document.createElement('div');box.className='diagram-box anatomy-box';
+ if(spineSource(x))return spineAnatomyPanel(x,box);
  if(long(x)){drawDimensions(box,imgFor(x,x.img),x,'anatomy');return box}
  if(parts(x).length){
   // Keep the approved MACE DROP labels and explanatory copy, in the original order.
@@ -227,13 +265,13 @@ function dimensionsPanel(x){
  if(long(x)){drawDimensions(box,imgFor(x,x.img),x,'dimensions');return box}
  // Confirmed measurements: OBJECT.001 from the author's published product sheet (9 × 2 cm); OBJECT.003 from the original catalog discussion.
  const length=x.length||x.mat.match(/Длина\s*:?\s*([\d.,]+\s*(?:см|мм))/i)?.[1]||({'OBJECT.001':'90 мм','OBJECT.003':'110 мм'}[x.id]||'');
- const width=['OBJECT.001','OBJECT.003'].includes(x.id)?'20 мм':'';
- if(length){
+ const width=x.width||(['OBJECT.001','OBJECT.003'].includes(x.id)?'20 мм':'');
+ if(length||width){
   box.classList.add('generic-dimensions');
   const wrap=document.createElement('div');wrap.className='measure-figure';wrap.append(imgFor(x,frontPhoto(x),'diagram-photo'));
-  const line=document.createElement('div');line.className='vertical-dimension';line.innerHTML='<span>'+safe(length)+'</span>';wrap.append(line);
+  if(length){const line=document.createElement('div');line.className='vertical-dimension';line.innerHTML='<span>'+safe(length)+'</span>';wrap.append(line)}
   if(width){const h=document.createElement('div');h.className='horizontal-dimension';h.innerHTML='<span>'+safe(width)+'</span>';wrap.append(h)}
-  box.append(wrap);if(!width)box.append(fallbackNote('Ширина уточняется.'));return box
+  box.append(wrap);if(!length)box.append(fallbackNote('Длина уточняется.'));if(!width)box.append(fallbackNote('Ширина уточняется.'));return box
  }
  box.classList.add('unmapped');
  box.append(imgFor(x,frontPhoto(x),'diagram-photo'));box.append(fallbackNote('Фактические размеры уточняются.'));return box
@@ -294,7 +332,7 @@ function infoPanel(x){
  const title=long(x)?'MACE DROP LONG':x.name;
  info.innerHTML='<div class="product-category">'+safe(category(x))+stars+'</div><h1 id="item-name" tabindex="-1">'+safe(x.id)+'</h1><h2 class="model-name">'+safe(title)+'</h2>'+
  '<div class="purchase-price"><span class="amount">'+money(x.price)+'</span> <small>/ '+(pair(x)?'пара':'1 серьга')+'</small></div>'+
- '<div class="product-description">'+safe(mat)+'</div>'+
+ '<div class="product-description">'+safe(x.description||mat)+'</div>'+
  (multi?'<div class="color-block"><div class="color-title">ЦВЕТ / CRYSTAL</div><div class="colors">'+vs.map(v=>'<button class="color" aria-pressed="'+(x.id===v.id)+'" aria-label="'+safe(tone(v)[0])+'">'+gem(v)+'<span>'+safe(tone(v)[0])+'</span></button>').join('')+'</div></div>':'')+
  '<div class="purchase-action">'+(sold?'<span class="sold-action">SOLD / ПРОДАНО</span>':'<a class="order" href="https://t.me/kk_visage?text='+encodeURIComponent(text)+'" target="_blank" rel="noopener">'+action+' <span class="telegram-label">в Telegram →</span></a>')+'</div>'+
  '<dl class="spec-table"><div class="spec"><dt>Материалы</dt><dd>'+safe(mat)+'</dd></div><div class="spec"><dt>Коллекция</dt><dd>'+safe(category(x))+'</dd></div><div class="spec"><dt>Артикул</dt><dd class="sku-label">'+safe(x.id)+'</dd></div><div class="spec"><dt>Наличие</dt><dd>'+safe(available(x))+'</dd></div></dl>'+
