@@ -364,3 +364,41 @@ img[src="https://object00x.github.io/SpineDrop.png"]:not(.no-mask){
  -webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
  -webkit-mask-position:center;mask-position:center;mask-mode:alpha;
 }
+
+/* Single image with a stable, in-place information panel on every screen. */
+#detail .tab-viewer{display:flex;flex-direction:column;gap:0;align-items:stretch;justify-content:start}
+#detail .tab-stage,#detail .tab-stage:has(.dimensions){width:100%;height:auto;max-height:740px;min-height:0;aspect-ratio:.87;border:0;position:relative;flex:none}
+#detail .tab-stage .tab-panel{position:absolute;inset:0;display:grid;place-items:stretch;overflow:hidden}
+#detail .tab-panel>.diagram-box{height:100%;width:100%;max-width:none;border:0;min-height:0}
+#detail .tab-panel>.diagram-box{overflow:hidden}
+#detail .overview-photo,#detail .details-media{display:block;position:relative;padding:0;border:0;background:transparent;min-width:0;min-height:0;width:100%;height:100%;cursor:zoom-in}
+#detail .overview-photo{padding:10px 0}
+#detail .overview-photo:focus-visible,#detail .details-media:focus-visible{outline-offset:-3px}
+#detail .image-tabs{border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);width:100%;flex:none;gap:0}
+#detail .image-tabs button{min-width:0;padding:0 2px;white-space:nowrap;letter-spacing:.20em;min-height:55px}
+#detail .image-tabs button[aria-selected=true]{border-bottom-color:var(--ink)}
+#detail .image-tabs button:focus-visible{outline-offset:-3px}
+#detail .detail-carousel{display:grid;grid-template-rows:minmax(0,1fr) auto;position:relative;min-width:0;min-height:0;height:100%;width:100%;place-items:stretch}
+#detail .details-media{overflow:hidden;touch-action:pan-y pinch-zoom}
+#detail .detail-controls{display:grid;grid-template-columns:1fr minmax(0,2fr) 1fr;gap:8px;align-items:center;padding:0 12px;color:var(--ink)}
+#detail .detail-controls button{border:0;background:transparent;min-height:44px;font:400 11px/1.2 var(--mono);letter-spacing:.08em;padding:0;color:var(--ink);cursor:pointer}
+#detail .detail-controls button:disabled{opacity:.3;cursor:default}
+#detail .detail-controls button:first-child{text-align:left}
+#detail .detail-controls button:last-child{text-align:right}
+#detail #detail-frame-label{font:10px/1.2 var(--mono);text-align:center;overflow-wrap:anywhere}
+#detail #photo-zoom{position:fixed;inset:0;width:100%;height:100dvh;max-height:none;max-width:none;margin:0;padding:0;background:var(--fog);border:0;overflow:hidden}
+#detail #photo-zoom::backdrop{background:var(--fog)}
+#detail .photo-zoom-body{position:absolute;inset:48px 0 16px;cursor:zoom-out;display:grid;place-items:center}
+#detail .photo-zoom-body .whole-frame img{margin:auto;object-fit:contain;inset:0;filter:none;padding:0}
+#detail .photo-zoom-close{position:absolute;right:12px;top:8px;background:transparent;border:0;padding:0;display:grid;place-items:center;height:44px;width:44px;font:300 31px/1 Arial,sans-serif;color:var(--ink);z-index:5}
+#detail .product-sections{margin-top:0}
+@media(min-width:821px){#detail .product-sections{display:none}}
+@media(max-width:820px){
+ #detail .tab-viewer{gap:0}
+ #detail .tab-stage,#detail .tab-stage:has(.dimensions){aspect-ratio:1.04;height:min(calc(100vw / 1.04),max(160px,calc(100dvh - 155px)));max-height:none;min-height:0}
+ #detail .overview-photo{padding:8px 0}
+ #detail .image-tabs button{min-height:49px;font-size:12px;letter-spacing:.16em}
+ #detail .detail-controls{padding:0 15px}
+ #detail .product-sections{margin-top:0}
+}
+@media(max-width:360px){#detail .image-tabs button{letter-spacing:.09em}}

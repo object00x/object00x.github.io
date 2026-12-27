@@ -1,7 +1,7 @@
 /* OBJECT.00X / archive interface. All inventory and photographs continue to come
    from the existing Sheet and immutable archive assets; no invented product facts. */
-let currentGroup='ALL',selected=null,shot=0,frameList=[],lastCard=null,activeSection='object',accordionOpen=new Set(),returnHash='#catalog',closingByRoute=false,zoomed=false;
-const tabs=[['object','ОБЪЕКТ'],['anatomy','АНАТОМИЯ'],['dimensions','РАЗМЕРЫ'],['details','ДЕТАЛИ']];
+let currentGroup='ALL',selected=null,shot=0,frameList=[],lastCard=null,activeSection='object',returnHash='#catalog',closingByRoute=false;
+const tabs=[['object','ОБЗОР'],['anatomy','АНАТОМИЯ'],['details','ДЕТАЛИ'],['dimensions','РАЗМЕРЫ']];
 const navLabel=g=>g==='ALL'?'ALL OBJECTS':g;
 const claspAdvance={"-":0.384,".":0.218,"/":0.415,"0":0.628,"1":0.398,"2":0.59,"3":0.578,"4":0.584,"5":0.58,"6":0.59,"7":0.562,"8":0.586,"9":0.59,"A":0.717,"B":0.66,"C":0.717,"D":0.705,"E":0.602,"F":0.577,"G":0.739,"H":0.688,"I":0.233,"J":0.545,"K":0.688,"L":0.561,"M":0.802,"N":0.688,"O":0.754,"P":0.636,"Q":0.754,"R":0.666,"S":0.604,"T":0.628,"U":0.686,"V":0.689,"W":0.995,"X":0.68,"Y":0.651,"Z":0.644,"_":0.575};
 const skuWidth=id=>[...id.toUpperCase()].reduce((sum,c)=>sum+(claspAdvance[c]??1),.16);
@@ -132,12 +132,13 @@ function macroFrames(x){
  if(entries.length)return entries.filter(e=>e.source!=='detail'||approved).map((e,i)=>({src:e.source==='detail'?approved:frontPhoto(x),rect:e.rect,label:'Деталь '+pad(i+1),kind:e.source}));
  return approved?[{src:approved,rect:[0,0,1,1],kind:'detail',label:'Деталь 01'}]:[]
 }
-function galleryFrames(x){
- const result=[{src:frontPhoto(x),label:'Объект',kind:'front'}];
- result.push(...macroFrames(x));
+function detailFrames(x){
+ const result=macroFrames(x);
+ // Preserve any additional genuine photographs supplied through the Sheet.
  for(const [key,label] of [['side','Сбоку'],['back','Сзади'],['macro','Макро']])if(x[key]&&!result.some(f=>f.src===x[key]))result.push({src:x[key],label,kind:'extra'});
  return result
 }
+function overviewFrame(x){return {src:frontPhoto(x),label:'Обзор',kind:'front'}}
 function frameElement(x,f,mode='thumb'){
  const rect=mode==='thumb'?f.rect:f.stageRect||f.rect;
  const host=document.createElement('div');host.className='media-frame '+(rect?'is-crop':'whole-frame');
@@ -151,72 +152,77 @@ function frameElement(x,f,mode='thumb'){
  const ratio=()=>{if(im.naturalHeight)windowEl.style.setProperty('--ratio',String((im.naturalWidth*w)/(im.naturalHeight*h)))};
  im.addEventListener('load',ratio,{once:true});ratio();windowEl.append(im);host.append(windowEl);return host
 }
-function setFrame(n){
- if(!frameList.length)return;
- shot=(n+frameList.length)%frameList.length;zoomed=false;
- const stage=$('stage'),f=frameList[shot];
- stage.querySelector('.stage-media').replaceChildren(frameElement(selected,f,'stage'));
- stage.classList.remove('zoomed');
- stage.querySelector('.zoom-control').textContent='⤢';stage.querySelector('.zoom-control').setAttribute('aria-label','Увеличить фотографию');
- updateZoomControl();stage.querySelector('.stage-media img')?.addEventListener('load',updateZoomControl,{once:true});requestAnimationFrame(updateZoomControl);
- stage.querySelectorAll('.dot').forEach((el,i)=>el.setAttribute('aria-current',i===shot?'true':'false'));
- document.querySelectorAll('#thumbs .thumb').forEach(el=>el.setAttribute('aria-pressed',String(Number(el.dataset.frame)===shot)));
- $('figure-count').textContent=pad(shot+1)+' / '+pad(frameList.length)
+// A separate full-screen viewer, never an enlarged low-resolution carousel crop.
+function hidePhotoZoom(){const z=$('photo-zoom');if(z){if(z.open)z.close();z.remove()}}
+function showPhotoZoom(x,f,trigger){
+ hidePhotoZoom();
+ const z=document.createElement('dialog');z.id='photo-zoom';z.dataset.item=x.id;z.setAttribute('aria-label',x.name+' — фотография');
+ const body=document.createElement('div');body.className='photo-zoom-body';
+ const frame=frameElement(x,f,'stage');body.append(frame);
+ const close=document.createElement('button');close.type='button';close.className='photo-zoom-close';close.textContent='×';close.setAttribute('aria-label','Закрыть фотографию');
+ close.onclick=()=>z.close();body.onclick=()=>z.close();
+ z.addEventListener('close',()=>{z.remove();if(trigger?.isConnected)trigger.focus({preventScroll:true})},{once:true});
+ z.append(body,close);detail.append(z);z.showModal();close.focus({preventScroll:true});
+ // Whole photographs may expand to their true available resolution, but not beyond it.
+ if(!f.rect){const im=frame.querySelector('img');const limit=()=>{if(im.naturalWidth&&im.naturalHeight){
+  const density=(devicePixelRatio||1)>1.5?1.25:1;
+  im.style.maxWidth=Math.floor(im.naturalWidth/density)+'px';im.style.maxHeight=Math.floor(im.naturalHeight/density)+'px'
+ }};im.addEventListener('load',limit,{once:true});limit()}
 }
-function allowableZoom(){
- const f=frameList[shot],stage=$('stage'),crop=stage?.querySelector('.stage-media .crop-window');
- const minDensity=(devicePixelRatio||1)>1.5?1.25:1;
- if(f?.pixels&&crop){
-  // Size zoom to the true source crop, including dense iPhone/Android displays.
-  return Math.max(1,Math.min(2.35,f.pixels[0]/Math.max(1,crop.offsetWidth)/minDensity,f.pixels[1]/Math.max(1,crop.offsetHeight)/minDensity))
+function setFrame(n,animate=true){
+ if(!frameList.length||activeSection!=='details')return;
+ const media=$('stage')?.querySelector('.details-media');if(!media)return;
+ const next=(n+frameList.length)%frameList.length;
+ if(next===shot&&media.firstElementChild&&animate)return;
+ shot=next;
+ const f=frameList[shot],incoming=frameElement(selected,f,'stage'),previous=media.firstElementChild;
+ media.replaceChildren(incoming);
+ if(animate&&previous&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  // FOCUS: outgoing image gently defocuses; the new frame resolves in 400ms.
+  // Never apply blur to the stable final frame or the original image itself.
+  previous.getAnimations().forEach(a=>a.cancel());
+  previous.style.position='absolute';previous.style.inset='0';media.append(previous);
+  const out=previous.animate([{filter:'blur(0px)',opacity:1},{filter:'blur(3px)',opacity:0}],{duration:180,easing:'ease-in',fill:'forwards'});
+  incoming.animate([{filter:'blur(3px)',opacity:0},{filter:'blur(3px)',opacity:.15,offset:.32},{filter:'blur(0px)',opacity:1}],{duration:400,easing:'ease-out'});
+  out.finished.then(()=>previous.remove()).catch(()=>previous.remove());
  }
- const im=stage?.querySelector('.stage-media img');
- if(!im?.naturalWidth||!im?.naturalHeight)return 1;
- const fit=Math.min(im.clientWidth/im.naturalWidth,im.clientHeight/im.naturalHeight);
- return Math.max(1,Math.min(2.35,1/Math.max(.0001,fit)/minDensity))
+ media.setAttribute('aria-label',f.label+' — открыть фотографию');
+ const count=$('detail-frame-label');if(count)count.textContent=f.label+' / '+pad(shot+1)+'–'+pad(frameList.length)
 }
-function updateZoomControl(){
- const stage=$('stage'),button=stage?.querySelector('.zoom-control');if(!button||zoomed)return;
- const scale=allowableZoom();stage.style.setProperty('--zoom-scale',String(scale));button.disabled=scale<1.10;
- button.title=button.disabled?'Максимальный размер исходного кадра':'Увеличить фотографию';
- button.setAttribute('aria-label',button.title)
-}
-window.addEventListener('resize',()=>{if(detail.open&&!zoomed)updateZoomControl()});
-function toggleZoom(){
- const stage=$('stage'),media=stage.querySelector('.stage-media'),button=stage.querySelector('.zoom-control');
- if(!zoomed){const scale=allowableZoom();if(scale<1.10){updateZoomControl();return}stage.style.setProperty('--zoom-scale',String(scale))}
- zoomed=!zoomed;media.style.transformOrigin='center';
- stage.classList.toggle('zoomed',zoomed);button.textContent=zoomed?'−':'⤢';button.setAttribute('aria-label',zoomed?'Уменьшить фотографию':'Увеличить фотографию');if(!zoomed)updateZoomControl()
-}
-function createGallery(x){
- frameList=galleryFrames(x);
- const viewer=document.createElement('section');viewer.className='viewer redesign-viewer';viewer.setAttribute('aria-label','Галерея фотографий');
- viewer.innerHTML='<div class="thumbs" id="thumbs"></div><div class="stage redesign-stage" id="stage"><div class="stage-media"></div>'+
- (isSold(x)?soldBadge():'')+
- '<button class="gallery-arrow prev" aria-label="Предыдущая фотография">‹</button><button class="gallery-arrow next" aria-label="Следующая фотография">›</button>'+
- '<div class="gallery-dots" aria-label="Кадры галереи"></div><span class="figure-count" id="figure-count" aria-live="polite"></span><button class="zoom-control" aria-label="Увеличить фотографию">⤢</button></div>';
- const thumbs=viewer.querySelector('#thumbs'),dots=viewer.querySelector('.gallery-dots');
- frameList.forEach((f,i)=>{
-  const b=document.createElement('button');b.type='button';b.className='thumb'+(i===0?' whole-thumb':'');b.dataset.frame=i;b.setAttribute('aria-label',f.label);b.append(frameElement(x,f));b.onclick=()=>setFrame(i);thumbs.append(b);
-  const d=document.createElement('button');d.className='dot';d.setAttribute('aria-label',f.label);d.onclick=()=>setFrame(i);dots.append(d)
- });
- const stage=viewer.querySelector('#stage'),media=viewer.querySelector('.stage-media');
- stage.querySelector('.prev').onclick=()=>setFrame(shot-1);stage.querySelector('.next').onclick=()=>setFrame(shot+1);
- stage.querySelector('.zoom-control').onclick=()=>toggleZoom();
- // Handle actual touch gestures in Safari, including vertical page scrolling.
- // A tap on the photograph does not zoom; the dedicated zoom button does.
- let touchStart=null,mouseStart=null;
- const finish=(start,end)=>{if(!start||!end)return;const dx=end.clientX-start[0],dy=end.clientY-start[1];if(Math.abs(dx)>=35&&Math.abs(dx)>Math.abs(dy)*1.25)setFrame(shot+(dx<0?1:-1))};
- media.addEventListener('touchstart',e=>{touchStart=e.touches.length===1?[e.touches[0].clientX,e.touches[0].clientY]:null},{passive:true});
- media.addEventListener('touchmove',e=>{if(e.touches.length!==1){touchStart=null;return}if(!touchStart)return;const t=e.touches[0],dx=t.clientX-touchStart[0],dy=t.clientY-touchStart[1];
-  if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)*1.25){touchStart=null;return}
+function attachDetailSwipe(media){
+ let start=null,mouse=null,suppressUntil=0;
+ const finish=(p,end)=>{if(!p||!end)return;const dx=end.clientX-p[0],dy=end.clientY-p[1];
+  if(Math.abs(dx)>=35&&Math.abs(dx)>Math.abs(dy)*1.25){suppressUntil=Date.now()+450;setFrame(shot+(dx<0?1:-1))}
+ };
+ media.addEventListener('touchstart',e=>{start=e.touches.length===1?[e.touches[0].clientX,e.touches[0].clientY]:null},{passive:true});
+ media.addEventListener('touchmove',e=>{if(e.touches.length!==1){start=null;return}if(!start)return;const t=e.touches[0],dx=t.clientX-start[0],dy=t.clientY-start[1];
+  if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)*1.25){start=null;return}
   if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.25&&e.cancelable)e.preventDefault()
  },{passive:false});
- media.addEventListener('touchend',e=>{const start=touchStart;touchStart=null;if(e.changedTouches.length===1)finish(start,e.changedTouches[0])},{passive:true});
- media.addEventListener('touchcancel',()=>touchStart=null,{passive:true});
- media.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||e.button!==0)return;mouseStart=[e.clientX,e.clientY];media.setPointerCapture?.(e.pointerId)});
- media.addEventListener('pointercancel',()=>mouseStart=null);
- media.addEventListener('pointerup',e=>{if(e.pointerType==='touch')return;const start=mouseStart;mouseStart=null;finish(start,e)});
+ media.addEventListener('touchend',e=>{const p=start;start=null;if(e.changedTouches.length===1)finish(p,e.changedTouches[0])},{passive:true});
+ media.addEventListener('touchcancel',()=>start=null,{passive:true});
+ media.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||e.button!==0)return;mouse=[e.clientX,e.clientY]});
+ media.addEventListener('pointercancel',()=>mouse=null);
+ media.addEventListener('pointerup',e=>{if(e.pointerType==='touch')return;const p=mouse;mouse=null;finish(p,e)});
+ media.onclick=()=>{if(Date.now()>=suppressUntil&&frameList[shot])showPhotoZoom(selected,frameList[shot],media)};
+}
+function createGallery(x){
+ frameList=detailFrames(x);
+ shot=Math.min(shot,Math.max(0,frameList.length-1));
+ const viewer=document.createElement('section');viewer.className='viewer redesign-viewer tab-viewer';viewer.setAttribute('aria-label','Информация об изделии');
+ viewer.innerHTML='<div class="stage redesign-stage tab-stage" id="stage"><div class="stage-media tab-panel" id="image-panel" role="tabpanel"></div>'+
+ (isSold(x)?soldBadge():'')+'</div><div class="section-tabs image-tabs" role="tablist" aria-label="Информация об изделии"></div>';
+ const tablist=viewer.querySelector('.image-tabs');
+ for(const [key,label] of tabs){
+  const b=document.createElement('button');b.type='button';b.id='tab-'+key;b.dataset.section=key;b.setAttribute('role','tab');b.setAttribute('aria-controls','image-panel');b.textContent=label;
+  b.onclick=()=>{if(activeSection!==key){activeSection=key;renderSection()}};
+  b.onkeydown=e=>{
+   let i=tabs.findIndex(v=>v[0]===key);
+   if(e.key==='ArrowRight')i=(i+1)%tabs.length;else if(e.key==='ArrowLeft')i=(i+tabs.length-1)%tabs.length;else if(e.key==='Home')i=0;else if(e.key==='End')i=tabs.length-1;else return;
+   e.preventDefault();e.stopPropagation();activeSection=tabs[i][0];renderSection();$('tab-'+activeSection).focus({preventScroll:true})
+  };
+  tablist.append(b)
+ }
  return viewer
 }
 function sectionTitle(label){const h=document.createElement('h3');h.className='panel-kicker';h.textContent=label;return h}
@@ -283,46 +289,41 @@ function dimensionsPanel(x){
  box.append(imgFor(x,frontPhoto(x),'diagram-photo'));box.append(fallbackNote('Фактические размеры уточняются.'));return box
 }
 function detailsPanel(x){
- const box=document.createElement('div');box.className='macro-grid';
- const frames=macroFrames(x);
- frames.forEach((f,i)=>{const b=document.createElement('button');b.className='macro-tile';b.setAttribute('aria-label',f.label+' — открыть фото');b.append(frameElement(x,f,'tile'));b.onclick=()=>{setFrame(i+1);$('stage').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};box.append(b)});
- if(!frames.length)box.append(fallbackNote('Макрофотографии уточняются.'));
- else if(frames.length<4)box.append(fallbackNote('Дополнительные ракурсы уточняются.'));
- return box
+ const box=document.createElement('div');box.className='detail-carousel';
+ if(!frameList.length){box.append(fallbackNote('Макрофотографии уточняются.'));return box}
+ const media=document.createElement('button');media.type='button';media.className='details-media';box.append(media);
+ attachDetailSwipe(media);
+ const controls=document.createElement('div');controls.className='detail-controls';
+ const prev=document.createElement('button'),next=document.createElement('button'),label=document.createElement('span');
+ prev.type=next.type='button';prev.textContent='НАЗАД';next.textContent='ВПЕРЁД';
+ prev.setAttribute('aria-label','Предыдущая деталь');next.setAttribute('aria-label','Следующая деталь');
+ prev.onclick=()=>setFrame(shot-1);next.onclick=()=>setFrame(shot+1);
+ prev.disabled=next.disabled=frameList.length<2;label.id='detail-frame-label';label.setAttribute('aria-live','polite');
+ controls.append(prev,label,next);box.append(controls);return box
 }
-function frontPanel(x){const box=document.createElement('div');box.className='front-panel';box.append(imgFor(x,frontPhoto(x),'diagram-photo'));return box}
+function frontPanel(x){
+ const button=document.createElement('button');button.type='button';button.className='overview-photo';button.setAttribute('aria-label','Открыть фотографию на весь экран');
+ const f=overviewFrame(x);button.append(frameElement(x,f,'stage'));button.onclick=()=>showPhotoZoom(x,f,button);return button
+}
 function panelContent(x,key){
  if(key==='anatomy')return anatomyPanel(x);
  if(key==='dimensions')return dimensionsPanel(x);
  if(key==='details')return detailsPanel(x);
  return frontPanel(x)
 }
-function objectOverview(x){
- const wrap=document.createElement('div');wrap.className='object-overview';
- for(const key of ['anatomy','dimensions','details']){
-  const panel=document.createElement('section');panel.className='overview-panel';
-  panel.append(sectionTitle(tabs.find(v=>v[0]===key)[1]),panelContent(x,key));wrap.append(panel)
- }
- return wrap
-}
 function renderSection(){
- const area=$('desktop-panel');if(!area)return;
- area.replaceChildren(activeSection==='object'?objectOverview(selected):panelContent(selected,activeSection));
- document.querySelectorAll('.section-tabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.section===activeSection)));
- area.setAttribute('aria-labelledby','tab-'+activeSection)
+ const area=$('image-panel');if(!area)return;
+ area.replaceChildren(panelContent(selected,activeSection));
+ area.dataset.section=activeSection;
+ area.setAttribute('aria-labelledby','tab-'+activeSection);
+ document.querySelectorAll('.image-tabs button').forEach(b=>{const active=b.dataset.section===activeSection;b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1});
+ if(activeSection==='details')setFrame(shot,false)
 }
 function buildSections(x){
+ // Existing mobile product facts and share control stay after the purchase information.
  const shell=document.createElement('section');shell.className='product-sections';
- shell.innerHTML='<div class="desktop-sections"><div class="section-tabs" role="tablist" aria-label="Информация об изделии"></div><div id="desktop-panel" class="section-panel" role="tabpanel"></div></div><div class="mobile-sections"></div>';
- const tablist=shell.querySelector('.section-tabs'),mob=shell.querySelector('.mobile-sections');
- for(const [key,label] of tabs){
-  const b=document.createElement('button');b.id='tab-'+key;b.dataset.section=key;b.setAttribute('role','tab');b.setAttribute('aria-controls','desktop-panel');b.textContent=label;b.onclick=()=>{activeSection=key;if(key==='object')setFrame(0);renderSection()};tablist.append(b);
-  const item=document.createElement('section');item.className='accordion-item';
-  const header=document.createElement('button');header.className='accordion-trigger';header.setAttribute('aria-controls','accordion-'+key);header.innerHTML='<span>'+label+'</span><span class="accordion-sign" aria-hidden="true">+</span>';
-  const content=document.createElement('div');content.className='accordion-panel';content.id='accordion-'+key;
-  const toggle=open=>{header.setAttribute('aria-expanded',String(open));header.querySelector('.accordion-sign').textContent=open?'−':'+';content.hidden=!open;if(open){accordionOpen.add(key);if(!content.firstChild)content.append(panelContent(x,key))}else accordionOpen.delete(key)};
-  header.onclick=()=>toggle(header.getAttribute('aria-expanded')!=='true');item.append(header,content);mob.append(item);toggle(accordionOpen.has(key))
- }
+ shell.innerHTML='<div class="mobile-sections"></div>';
+ const mob=shell.querySelector('.mobile-sections');
  const mobileMeta=document.createElement('div');mobileMeta.className='mobile-meta';
  const facts=document.createElement('dl');facts.className='mobile-facts';
  for(const [a,b] of [['Материалы',labelMat(x)],['Коллекция',category(x)],['Артикул',x.id],['Наличие',available(x)]]){const row=document.createElement('div');row.className='spec';row.innerHTML='<dt>'+safe(a)+'</dt><dd'+(a==='Артикул'?' class="sku-label"':'')+'>'+safe(b)+'</dd>';facts.append(row)}
@@ -343,7 +344,7 @@ function infoPanel(x){
  '<div class="purchase-action">'+(sold?'<span class="sold-action">SOLD / ПРОДАНО</span>':'<a class="order" href="https://t.me/kk_visage?text='+encodeURIComponent(text)+'" target="_blank" rel="noopener">'+action+' <span class="telegram-label">в Telegram →</span></a>')+'</div>'+
  '<dl class="spec-table"><div class="spec"><dt>Материалы</dt><dd>'+safe(mat)+'</dd></div><div class="spec"><dt>Коллекция</dt><dd>'+safe(category(x))+'</dd></div><div class="spec"><dt>Артикул</dt><dd class="sku-label">'+safe(x.id)+'</dd></div><div class="spec"><dt>Наличие</dt><dd>'+safe(available(x))+'</dd></div></dl>'+
  '<button class="shareitem">SHARE / ПОДЕЛИТЬСЯ ↗</button>';
- info.querySelectorAll('.color').forEach((b,i)=>b.onclick=()=>{if(vs[i].id===x.id)return;openItem(vs[i],0,true);history.replaceState(null,'','#item='+encodeURIComponent(vs[i].id));detail.querySelectorAll('.color')[i]?.focus({preventScroll:true})});
+ info.querySelectorAll('.color').forEach((b,i)=>b.onclick=()=>{if(vs[i].id===x.id)return;openItem(vs[i],shot,true);history.replaceState(null,'','#item='+encodeURIComponent(vs[i].id));detail.querySelectorAll('.color')[i]?.focus({preventScroll:true})});
  info.querySelector('.shareitem').onclick=()=>shareCatalog(selected);
  return info
 }
@@ -369,7 +370,9 @@ function productPagination(x){
 }
 function openItem(x,view=0,refresh=false){
  const newItem=!detail.open||(!refresh&&selected?.id!==x.id);
- if(newItem){activeSection='object';accordionOpen=new Set();if(!lastCard)returnHash=routeHash(currentGroup)}
+ if(newItem){activeSection='object';shot=0;if(!lastCard)returnHash=routeHash(currentGroup)}
+ else if(typeof view==='number')shot=view;
+ hidePhotoZoom();
  const scroll=detail.scrollTop;
  selected=x;detail.dataset.item=x.id;
  renderNav();toggleMenu(detail.querySelector('.product-header'),false);
@@ -377,19 +380,20 @@ function openItem(x,view=0,refresh=false){
  const top=document.createElement('div');top.className='product-top';
  top.append(createGallery(x),infoPanel(x));content.append(productPagination(x),top,buildSections(x));
  if(!detail.open){detail.showModal();$('item-name').focus({preventScroll:true})}
- setFrame(typeof view==='number'?view:0);renderSection();
+ renderSection();
  detail.scrollTop=newItem?0:scroll;
 }
-function closeForNavigation(){if(detail.open){closingByRoute=true;detail.close()}}
+function closeForNavigation(){hidePhotoZoom();if(detail.open){closingByRoute=true;detail.close()}}
 $('close').onclick=()=>detail.close();
 detail.onclose=()=>{
  if(detail.open)return;
+ hidePhotoZoom();
  $('content').replaceChildren();selected=null;
  if(!closingByRoute&&location.hash.startsWith('#item=')){history.replaceState(null,'',returnHash);route()}
  closingByRoute=false;
  if(lastCard?.isConnected)lastCard.focus({preventScroll:true});lastCard=null
 };
 detail.onkeydown=e=>{
- if(e.target.closest('.section-tabs,.accordion-trigger,.colors,.item-pagination'))return;
+ if(activeSection!=='details'||$('photo-zoom')?.open||e.target.closest('.section-tabs,.colors,.item-pagination'))return;
  if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();setFrame(shot+(e.key==='ArrowLeft'?-1:1))}
 };
