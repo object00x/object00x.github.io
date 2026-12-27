@@ -168,10 +168,11 @@ function parts(x){
  return []
 }
 function slides(x){
- const list=[['front','Целиком'],['detail','Деталь']];
+ const list=[['front','Целиком']];
  if(parts(x).length)list.push(['anatomy','Анатомия']);
- if(similar(x).length>1)list.push(['compare','Сравнить']);
  if(visual(x))list.push(['body','На ухе',visual(x)]);
+ list.push(['detail','Деталь']);
+ if(similar(x).length>1)list.push(['compare','Сравнить']);
  if(x.side)list.push(['side','Сбоку',x.side]);
  if(x.back)list.push(['back','Сзади',x.back]);
  if(x.macro)list.push(['macro','Макро',x.macro]);
