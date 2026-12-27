@@ -31,14 +31,22 @@ function renderNav(){
   const a=document.createElement('a');a.className='nav-link about-tab'+(aboutOpen?' active':'');a.href='#about';a.textContent='ОБ АВТОРЕ';if(aboutOpen)a.setAttribute('aria-current','page');a.onclick=()=>toggleMenu(n.parentElement,false);n.append(a);
  }
 }
-function renderGrid(){
- if(aboutOpen)return;
- const list=items.filter(x=>currentGroup==='ALL'||category(x)===currentGroup);
+function cardKey(x){return long(x)?'long/'+x.group:x.id}
+function catalogCards(group=currentGroup){
+ const list=items.filter(x=>group==='ALL'||category(x)===group);
  const seen=new Set(),shown=[];
  for(const x of list){
-  const key=long(x)?'long/'+x.group:x.id;
+  const key=cardKey(x);
   if(seen.has(key))continue;seen.add(key);shown.push(x)
  }
+ // Display the three LONG colors together immediately after the original MACE DROP.
+ const base=shown.findIndex(x=>x.id==='OBJECT.001'),model=shown.findIndex(long);
+ if(base>=0&&model>=0&&model!==base+1){const [entry]=shown.splice(model,1);shown.splice(shown.findIndex(x=>x.id==='OBJECT.001')+1,0,entry)}
+ return shown
+}
+function renderGrid(){
+ if(aboutOpen)return;
+ const shown=catalogCards();
  $('desc').textContent=currentGroup==='ALL'?'Авторские украшения':navLabel(currentGroup);
  $('count').textContent=pad(shown.length)+' / OBJECTS';
  const fragment=document.createDocumentFragment();
@@ -59,7 +67,7 @@ function renderGrid(){
   fragment.append(card)
  }
  if(!shown.length){const empty=document.createElement('p');empty.className='catalog-empty micro';empty.textContent='В этой коллекции пока нет опубликованных объектов.';fragment.append(empty)}
- grid.replaceChildren(fragment)
+ grid.replaceChildren(fragment);if(detail.open&&selected&&$('item-pagination'))updateProductPagination($('item-pagination'),selected)
 }
 function show(g){if(aboutOpen)return;currentGroup=g;renderNav();renderGrid();if(location.hash.startsWith('#collection='))requestAnimationFrame(()=>catalogSection.scrollIntoView())}
 function soldBadge(){return '<span class="sold-badge" aria-label="Продано"><i></i><i></i><i></i><i></i>SOLD</span>'}
@@ -119,11 +127,20 @@ function createGallery(x){
  const stage=viewer.querySelector('#stage'),media=viewer.querySelector('.stage-media');
  stage.querySelector('.prev').onclick=()=>setFrame(shot-1);stage.querySelector('.next').onclick=()=>setFrame(shot+1);
  stage.querySelector('.zoom-control').onclick=()=>toggleZoom();
- let start=null,swiped=false;
- media.addEventListener('pointerdown',e=>{start=[e.clientX,e.clientY];swiped=false});
- media.addEventListener('pointercancel',()=>start=null);
- media.addEventListener('pointerup',e=>{if(!start)return;const dx=e.clientX-start[0],dy=e.clientY-start[1];start=null;if(Math.abs(dx)>35&&Math.abs(dx)>Math.abs(dy)){swiped=true;setFrame(shot+(dx<0?1:-1));setTimeout(()=>swiped=false,350)}});
- media.onclick=e=>{if(!swiped)toggleZoom(e)};
+ // Handle actual touch gestures in Safari, including vertical page scrolling.
+ // A tap on the photograph does not zoom; the dedicated zoom button does.
+ let touchStart=null,mouseStart=null;
+ const finish=(start,end)=>{if(!start||!end)return;const dx=end.clientX-start[0],dy=end.clientY-start[1];if(Math.abs(dx)>=35&&Math.abs(dx)>Math.abs(dy)*1.25)setFrame(shot+(dx<0?1:-1))};
+ media.addEventListener('touchstart',e=>{touchStart=e.touches.length===1?[e.touches[0].clientX,e.touches[0].clientY]:null},{passive:true});
+ media.addEventListener('touchmove',e=>{if(e.touches.length!==1){touchStart=null;return}if(!touchStart)return;const t=e.touches[0],dx=t.clientX-touchStart[0],dy=t.clientY-touchStart[1];
+  if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)*1.25){touchStart=null;return}
+  if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.25&&e.cancelable)e.preventDefault()
+ },{passive:false});
+ media.addEventListener('touchend',e=>{const start=touchStart;touchStart=null;if(e.changedTouches.length===1)finish(start,e.changedTouches[0])},{passive:true});
+ media.addEventListener('touchcancel',()=>touchStart=null,{passive:true});
+ media.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||e.button!==0)return;mouseStart=[e.clientX,e.clientY];media.setPointerCapture?.(e.pointerId)});
+ media.addEventListener('pointercancel',()=>mouseStart=null);
+ media.addEventListener('pointerup',e=>{if(e.pointerType==='touch')return;const start=mouseStart;mouseStart=null;finish(start,e)});
  return viewer
 }
 function sectionTitle(label){const h=document.createElement('h3');h.className='panel-kicker';h.textContent=label;return h}
@@ -230,6 +247,26 @@ function infoPanel(x){
  info.querySelector('.shareitem').onclick=()=>shareCatalog(selected);
  return info
 }
+function updateProductPagination(p,x){
+ let list=catalogCards(),i=list.findIndex(v=>cardKey(v)===cardKey(x));
+ if(i<0){list=catalogCards('ALL');i=list.findIndex(v=>cardKey(v)===cardKey(x))}
+ const jump=(target)=>{
+  if(!target)return;
+  history.replaceState(null,'','#item='+encodeURIComponent(target.id));openItem(target);
+  const card=[...grid.querySelectorAll('.card')].find(el=>el.dataset.item===target.id);if(card)lastCard=card;
+  $('item-name').focus({preventScroll:true});
+ };
+ const prev=p.querySelector('.item-prev'),next=p.querySelector('.item-next');
+ for(const [b,target] of [[prev,list[i-1]],[next,list[i+1]]]){
+  b.disabled=!target;b.onclick=()=>jump(target);b.title=target?target.name:'';
+ }
+ p.querySelector('.item-position').textContent=i>=0?pad(i+1)+' / '+pad(list.length):'';
+}
+function productPagination(x){
+ const p=document.createElement('nav');p.className='item-pagination';p.id='item-pagination';p.setAttribute('aria-label','Переключение изделий');
+ p.innerHTML='<button class="item-prev" aria-label="Предыдущее изделие"><span aria-hidden="true">←</span> ПРЕДЫДУЩЕЕ</button><span class="item-position" aria-live="polite"></span><button class="item-next" aria-label="Следующее изделие">СЛЕДУЮЩЕЕ <span aria-hidden="true">→</span></button>';
+ updateProductPagination(p,x);return p
+}
 function openItem(x,view=0,refresh=false){
  const newItem=!detail.open||(!refresh&&selected?.id!==x.id);
  if(newItem){activeSection='object';accordionOpen=new Set();if(!lastCard)returnHash=routeHash(currentGroup)}
@@ -238,7 +275,7 @@ function openItem(x,view=0,refresh=false){
  renderNav();toggleMenu(detail.querySelector('.product-header'),false);
  const content=$('content');content.replaceChildren();
  const top=document.createElement('div');top.className='product-top';
- top.append(createGallery(x),infoPanel(x));content.append(top,buildSections(x));
+ top.append(createGallery(x),infoPanel(x));content.append(productPagination(x),top,buildSections(x));
  if(!detail.open){detail.showModal();$('item-name').focus({preventScroll:true})}
  setFrame(typeof view==='number'?view:0);renderSection();
  detail.scrollTop=newItem?0:scroll;
@@ -253,6 +290,6 @@ detail.onclose=()=>{
  if(lastCard?.isConnected)lastCard.focus({preventScroll:true});lastCard=null
 };
 detail.onkeydown=e=>{
- if(e.target.closest('.section-tabs,.accordion-trigger,.colors'))return;
+ if(e.target.closest('.section-tabs,.accordion-trigger,.colors,.item-pagination'))return;
  if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();setFrame(shot+(e.key==='ArrowLeft'?-1:1))}
 };
