@@ -252,3 +252,9 @@ html,body{background:var(--fog);color:var(--ink)}body{overflow-x:hidden}
  .item-pagination button{font-size:9px;letter-spacing:.045em;gap:5px}
  .item-pagination button span{font-size:17px}
 }
+
+/* Use larger original crops for enlarged macro views; cap visual scale at source pixels. */
+#detail .crop-window{width:min(100cqw,calc(100cqh * var(--ratio)),var(--native-width,100cqw))}
+#detail .redesign-stage.zoomed .stage-media{transform:scale(var(--zoom-scale,2.35))}
+#detail .zoom-control:disabled{opacity:.35;cursor:default}
+.item-pagination button:not([disabled]){opacity:1;color:var(--ink)}

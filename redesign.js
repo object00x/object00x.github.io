@@ -76,6 +76,8 @@ function macroFrames(x){
  const auditedExtra={'OMI.015':'Omi015.PNG','OMI.016':'Omi016.PNG','OMI.017':'Omi017.PNG','OMI.018':'Omi018.PNG'};
  const known=originalItems.find(v=>v.id===x.id)?.img===x.img||(auditedExtra[x.id]&&x.img==='https://object00x.github.io/'+auditedExtra[x.id]);
  const approved=known?realDetails[x.id]:null,entries=known&&typeof macroCropData!=='undefined'?macroCropData[x.id]||[]:[];
+ const quality=known&&typeof macroQualityData!=='undefined'?macroQualityData[x.id]||[]:[];
+ if(quality.length)return quality.filter(e=>e.source!=='detail'||approved).map((e,i)=>({src:e.source==='detail'?e.path:frontPhoto(x),rect:e.rect,stageRect:e.stageRect,pixels:e.pixels,label:'Деталь '+pad(i+1),kind:e.source}));
  if(entries.length)return entries.filter(e=>e.source!=='detail'||approved).map((e,i)=>({src:e.source==='detail'?approved:frontPhoto(x),rect:e.rect,label:'Деталь '+pad(i+1),kind:e.source}));
  return approved?[{src:approved,rect:[0,0,1,1],kind:'detail',label:'Деталь 01'}]:[]
 }
@@ -85,13 +87,15 @@ function galleryFrames(x){
  for(const [key,label] of [['side','Сбоку'],['back','Сзади'],['macro','Макро']])if(x[key]&&!result.some(f=>f.src===x[key]))result.push({src:x[key],label,kind:'extra'});
  return result
 }
-function frameElement(x,f){
- const host=document.createElement('div');host.className='media-frame '+(f.rect?'is-crop':'whole-frame');
+function frameElement(x,f,mode='thumb'){
+ const rect=mode==='thumb'?f.rect:f.stageRect||f.rect;
+ const host=document.createElement('div');host.className='media-frame '+(rect?'is-crop':'whole-frame');
  const im=imgFor(x,f.src,f.kind==='detail'||f.kind==='extra'?'no-mask':'');
  im.alt=x.name+' / '+f.label;im.draggable=false;
- if(!f.rect){host.append(im);return host}
- const [cx,cy,w,h]=f.rect;
+ if(!rect){host.append(im);return host}
+ const [cx,cy,w,h]=rect;
  const windowEl=document.createElement('div');windowEl.className='crop-window';
+ if(f.pixels&&mode!=='thumb')windowEl.style.setProperty('--native-width',Math.floor(f.pixels[0]/1.25)+'px');
  im.style.width=100/w+'%';im.style.height=100/h+'%';im.style.left=-100*cx/w+'%';im.style.top=-100*cy/h+'%';
  const ratio=()=>{if(im.naturalHeight)windowEl.style.setProperty('--ratio',String((im.naturalWidth*w)/(im.naturalHeight*h)))};
  im.addEventListener('load',ratio,{once:true});ratio();windowEl.append(im);host.append(windowEl);return host
@@ -100,17 +104,32 @@ function setFrame(n){
  if(!frameList.length)return;
  shot=(n+frameList.length)%frameList.length;zoomed=false;
  const stage=$('stage'),f=frameList[shot];
- stage.querySelector('.stage-media').replaceChildren(frameElement(selected,f));
+ stage.querySelector('.stage-media').replaceChildren(frameElement(selected,f,'stage'));
  stage.classList.remove('zoomed');
  stage.querySelector('.zoom-control').textContent='⤢';stage.querySelector('.zoom-control').setAttribute('aria-label','Увеличить фотографию');
+ updateZoomControl();stage.querySelector('.stage-media img')?.addEventListener('load',updateZoomControl,{once:true});requestAnimationFrame(updateZoomControl);
  stage.querySelectorAll('.dot').forEach((el,i)=>el.setAttribute('aria-current',i===shot?'true':'false'));
  document.querySelectorAll('#thumbs .thumb').forEach(el=>el.setAttribute('aria-pressed',String(Number(el.dataset.frame)===shot)));
  $('figure-count').textContent=pad(shot+1)+' / '+pad(frameList.length)
 }
-function toggleZoom(e){
- const stage=$('stage'),media=stage.querySelector('.stage-media');zoomed=!zoomed;
- if(e&&zoomed){const r=media.getBoundingClientRect();media.style.transformOrigin=(e.clientX-r.left)/r.width*100+'% '+(e.clientY-r.top)/r.height*100+'%'}else media.style.transformOrigin='center';
- stage.classList.toggle('zoomed',zoomed);stage.querySelector('.zoom-control').textContent=zoomed?'−':'⤢';stage.querySelector('.zoom-control').setAttribute('aria-label',zoomed?'Уменьшить фотографию':'Увеличить фотографию');
+function allowableZoom(){
+ const f=frameList[shot],crop=$('stage')?.querySelector('.stage-media .crop-window');
+ if(!f?.pixels||!crop)return 2.35;
+ // Use the untransformed crop dimensions; never invent pixels by excessive scaling.
+ return Math.max(1,Math.min(2.35,f.pixels[0]/Math.max(1,crop.offsetWidth),f.pixels[1]/Math.max(1,crop.offsetHeight)))
+}
+function updateZoomControl(){
+ const stage=$('stage'),button=stage?.querySelector('.zoom-control');if(!button||zoomed)return;
+ const scale=allowableZoom();stage.style.setProperty('--zoom-scale',String(scale));button.disabled=scale<1.10;
+ button.title=button.disabled?'Максимальный размер исходного кадра':'Увеличить фотографию';
+ button.setAttribute('aria-label',button.title)
+}
+window.addEventListener('resize',()=>{if(detail.open&&!zoomed)updateZoomControl()});
+function toggleZoom(){
+ const stage=$('stage'),media=stage.querySelector('.stage-media'),button=stage.querySelector('.zoom-control');
+ if(!zoomed){const scale=allowableZoom();if(scale<1.10){updateZoomControl();return}stage.style.setProperty('--zoom-scale',String(scale))}
+ zoomed=!zoomed;media.style.transformOrigin='center';
+ stage.classList.toggle('zoomed',zoomed);button.textContent=zoomed?'−':'⤢';button.setAttribute('aria-label',zoomed?'Уменьшить фотографию':'Увеличить фотографию');if(!zoomed)updateZoomControl()
 }
 function createGallery(x){
  frameList=galleryFrames(x);
@@ -185,7 +204,7 @@ function dimensionsPanel(x){
 function detailsPanel(x){
  const box=document.createElement('div');box.className='macro-grid';
  const frames=macroFrames(x);
- frames.forEach((f,i)=>{const b=document.createElement('button');b.className='macro-tile';b.setAttribute('aria-label',f.label+' — открыть фото');b.append(frameElement(x,f));b.onclick=()=>{setFrame(i+1);$('stage').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};box.append(b)});
+ frames.forEach((f,i)=>{const b=document.createElement('button');b.className='macro-tile';b.setAttribute('aria-label',f.label+' — открыть фото');b.append(frameElement(x,f,'tile'));b.onclick=()=>{setFrame(i+1);$('stage').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};box.append(b)});
  if(!frames.length)box.append(fallbackNote('Макрофотографии уточняются.'));
  else if(frames.length<4)box.append(fallbackNote('Дополнительные ракурсы уточняются.'));
  return box
