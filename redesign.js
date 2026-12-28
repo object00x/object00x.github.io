@@ -1,7 +1,7 @@
 /* OBJECT.00X / archive interface. All inventory and photographs continue to come
    from the existing Sheet and immutable archive assets; no invented product facts. */
 let currentGroup='ALL',selected=null,shot=0,frameList=[],lastCard=null,activeSection='object',returnHash='#catalog',closingByRoute=false;
-const tabs=[['object','ОБЗОР'],['anatomy','АНАТОМИЯ'],['details','ДЕТАЛИ'],['dimensions','РАЗМЕРЫ']];
+const tabs=[['object','ОБЗОР'],['anatomy','АНАТОМИЯ'],['dimensions','РАЗМЕРЫ'],['details','ДЕТАЛИ']];
 const navLabel=g=>g==='ALL'?'ALL OBJECTS':g;
 const claspAdvance={"-":0.384,".":0.218,"/":0.415,"0":0.628,"1":0.398,"2":0.59,"3":0.578,"4":0.584,"5":0.58,"6":0.59,"7":0.562,"8":0.586,"9":0.59,"A":0.717,"B":0.66,"C":0.717,"D":0.705,"E":0.602,"F":0.577,"G":0.739,"H":0.688,"I":0.233,"J":0.545,"K":0.688,"L":0.561,"M":0.802,"N":0.688,"O":0.754,"P":0.636,"Q":0.754,"R":0.666,"S":0.604,"T":0.628,"U":0.686,"V":0.689,"W":0.995,"X":0.68,"Y":0.651,"Z":0.644,"_":0.575};
 const skuWidth=id=>[...id.toUpperCase()].reduce((sum,c)=>sum+(claspAdvance[c]??1),.16);
@@ -122,7 +122,24 @@ const spineDetailFrames=[
  {src:'details/spine/03.png',label:'Шипы и пирсинг',pixels:[440,440]},
  {src:'details/spine/04.png',label:'Нижний удлинённый шип',pixels:[440,440]}
 ];
+// First five approved product cards: exact full-frame PNGs received from the author.
+const approvedFiveDetails={
+ 'OBJECT.001':['001',['Конго и крепление','Прозрачный кристалл','Плетение и шипы','Нижний шип']],
+ 'OBJECT.002':['002',['Конго и цепи','Переплетение цепей','Крепление кристалла','Огранка кристалла']],
+ 'OBJECT.003':['003',['Конго и кольца','Кольца и металлические сферы','Жемчуг в обрамлении','Нижний шип']],
+ 'OBJECT.010':['010-Cobalt',['Верхний кристалл COBALT','Плетение и жемчуг','Нижний кристалл COBALT','Удлинённый шип']],
+ 'OBJECT.013':['013',['Конго и крепление','Переплетение цепей и сферы','Миниатюрные шипы и пирсинг','Нижний удлинённый шип']]
+};
+function approvedFiveFrames(x){
+ const entry=approvedFiveDetails[x.id];
+ if(!entry)return null;
+ // Only use the matching actual product image; never apply Cobalt frames to Ruby or Graphite.
+ const known=x.id==='OBJECT.013'?spineSource(x):x.id==='OBJECT.010'?x.img==='https://object00x.github.io/MaceLongCobalt.png':originalItems.find(v=>v.id===x.id)?.img===x.img;
+ if(!known)return null;
+ return entry[1].map((label,i)=>({src:'details/five/'+entry[0]+'-'+pad(i+1)+'.png',kind:'detail',label,pixels:[600,600],approvedFull:true}));
+}
 function macroFrames(x){
+ const supplied=approvedFiveFrames(x);if(supplied)return supplied;
  if(spineSource(x))return spineDetailFrames.map(f=>({...f,rect:[0,0,1,1],stageRect:[0,0,1,1],kind:'detail'}));
  const auditedExtra={'OMI.015':'Omi015.PNG','OMI.016':'Omi016.PNG','OMI.017':'Omi017.PNG','OMI.018':'Omi018.PNG'};
  const known=originalItems.find(v=>v.id===x.id)?.img===x.img||(auditedExtra[x.id]&&x.img==='https://object00x.github.io/'+auditedExtra[x.id]);
@@ -144,7 +161,10 @@ function frameElement(x,f,mode='thumb'){
  const host=document.createElement('div');host.className='media-frame '+(rect?'is-crop':'whole-frame');
  const im=imgFor(x,f.src,f.kind==='detail'||f.kind==='extra'?'no-mask':'');
  im.alt=x.name+' / '+f.label;im.draggable=false;
- if(!rect){host.append(im);return host}
+ if(!rect){
+  if(f.approvedFull){host.classList.add('approved-macro');im.style.padding='0';im.style.maxWidth=f.pixels[0]+'px';im.style.maxHeight=f.pixels[1]+'px';im.style.margin='auto'}
+  host.append(im);return host
+ }
  const [cx,cy,w,h]=rect;
  const windowEl=document.createElement('div');windowEl.className='crop-window';
  if(f.pixels&&mode!=='thumb'){const density=Math.min(1.65,Math.max(1.25,devicePixelRatio||1));windowEl.style.setProperty('--native-width',Math.floor(f.pixels[0]/density)+'px')}
@@ -187,7 +207,7 @@ function setFrame(n,animate=true){
   out.finished.then(()=>previous.remove()).catch(()=>previous.remove());
  }
  media.setAttribute('aria-label',f.label+' — открыть фотографию');
- const count=$('detail-frame-label');if(count)count.textContent=f.label+' / '+pad(shot+1)+'–'+pad(frameList.length)
+ const count=$('detail-frame-label');if(count)count.textContent=f.label+' · '+pad(shot+1)+' / '+pad(frameList.length)
 }
 function attachDetailSwipe(media){
  let start=null,mouse=null,suppressUntil=0;
@@ -272,8 +292,24 @@ function anatomyPanel(x){
  info.append(fallbackNote('Точное расположение материалов на схеме уточняется.'));box.append(info);
  return box
 }
+// SPINE DROP: actual full-photo bounds measured against the original alpha mask.
+function spineDimensionsPanel(x,box){
+ box.classList.add('dimensions');
+ const field=document.createElement('div');field.className='plate';field.append(imgFor(x,frontPhoto(x)));box.append(field);
+ const px=u=>50+(u-561)/1402*100,py=v=>v/1402*100;
+ const left=px(469),right=px(657),top=py(27),bottom=py(1371),mid=64;
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ svg.setAttribute('viewBox','0 0 100 100');svg.setAttribute('aria-hidden','true');
+ svg.innerHTML='<path class="faint" d="M13 '+top+'H'+px(521)+' M13 '+bottom+'H'+px(562)+' M'+left+' '+py(605)+'V'+mid+' M'+right+' '+py(434)+'V'+mid+'"/>'+
+ '<path d="M13 '+top+'V'+bottom+' M11.5 '+top+'h3 M11.5 '+bottom+'h3 M'+left+' '+mid+'H'+right+' M'+left+' '+(mid-1.6)+'v3.2 M'+right+' '+(mid-1.6)+'v3.2"/>';
+ field.append(svg);
+ const label=(cl,u,v,value,aria)=>{const d=document.createElement('span');d.className='dim '+cl;d.style.left=u+'%';d.style.top=v+'%';d.textContent=value;d.setAttribute('aria-label',aria+' '+value);field.append(d)};
+ label('length',13,52,x.length||'90 мм','Длина');label('width',right+4,mid,x.width||'20 мм','Ширина');
+ const heading=document.createElement('div');heading.className='tag length-caption';heading.style.left='13%';heading.style.top='45%';heading.innerHTML='<small>Длина</small>';field.append(heading);return box
+}
 function dimensionsPanel(x){
  const box=document.createElement('div');box.className='diagram-box dimensions-box';
+ if(spineSource(x))return spineDimensionsPanel(x,box);
  if(long(x)){drawDimensions(box,imgFor(x,x.img),x,'dimensions');return box}
  // Confirmed measurements: OBJECT.001 from the author's published product sheet (9 × 2 cm); OBJECT.003 from the original catalog discussion.
  const length=x.length||x.mat.match(/Длина\s*:?\s*([\d.,]+\s*(?:см|мм))/i)?.[1]||({'OBJECT.001':'90 мм','OBJECT.003':'110 мм'}[x.id]||'');
