@@ -151,7 +151,15 @@ const graphiteApprovedFrames=[
  {src:'details/graphite/OBJECT.012-Graphite-03.webp',label:'Жемчужина, плетение и шипы'},
  {src:'details/graphite/OBJECT.012-Graphite-04.webp',label:'Нижний кристалл и крепление подвески'}
 ];
+const finalDetailArchives={
+ 'OBJECT.010':{source:'https://object00x.github.io/MaceLongCobalt.png',dir:'cobalt-1254',prefix:'OBJECT.010-Cobalt',labels:['Оба кристалла COBALT','Верхний кристалл и крепление','Жемчужина, плетение и шипы','Нижний кристалл и крепление подвески']},
+ 'OBJECT.013':{source:'https://object00x.github.io/SpineDrop.png',dir:'spine-1254',prefix:'OBJECT.013-Spine-Drop',labels:['Сферы и изгиб пирсинга','Изгиб пирсинга и плетение','Миниатюрные шипы и цепи','Удлинённый подвижный шип']}
+};
 function macroFrames(x){
+ // User-supplied full-resolution macro references, scoped to their exact catalogue source.
+ const archive=finalDetailArchives[x.id];
+ if(archive&&x.img===archive.source)return archive.labels.map((label,i)=>({src:'details/'+archive.dir+'/'+archive.prefix+'-'+pad(i+1)+'.webp',label,kind:'detail',pixels:[1254,1254],displayMax:627,approvedFull:true}));
+
  // Author-supplied GRAPHITE detail archive, losslessly encoded at full original resolution.
  if(x.id==='OBJECT.012'&&x.img==='https://object00x.github.io/MaceLongGraphite.png')return graphiteApprovedFrames.map(f=>({...f,kind:'detail',pixels:[1254,1254],displayMax:627,approvedFull:true}));
  // Native-resolution, rotated crops of this exact approved Ruby photograph.
