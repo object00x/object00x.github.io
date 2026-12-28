@@ -136,9 +136,18 @@ function approvedFiveFrames(x){
  // Only use the matching actual product image; never apply Cobalt frames to Ruby or Graphite.
  const known=x.id==='OBJECT.013'?spineSource(x):x.id==='OBJECT.010'?x.img==='https://object00x.github.io/MaceLongCobalt.png':originalItems.find(v=>v.id===x.id)?.img===x.img;
  if(!known)return null;
- return entry[1].map((label,i)=>({src:'details/five/'+entry[0]+'-'+pad(i+1)+'.png',kind:'detail',label,pixels:[600,600],approvedFull:true}));
+ const enhanced=['OBJECT.001','OBJECT.013'].includes(x.id);
+ return entry[1].map((label,i)=>({src:enhanced?'details/hires/'+entry[0]+'-'+pad(i+1)+'.webp':'details/five/'+entry[0]+'-'+pad(i+1)+'.png',kind:'detail',label,pixels:enhanced?[1200,1200]:[600,600],displayMax:600,approvedFull:true}));
 }
+const rubyApprovedFrames=[
+ {src:'details/hires/011-Ruby-01.webp',label:'Огранка рубинового кристалла',pixels:[1200,1200],displayMax:600},
+ {src:'details/hires/011-Ruby-02.webp',label:'Жемчуг и плетение',pixels:[1200,1200],displayMax:600},
+ {src:'details/hires/011-Ruby-03.webp',label:'Боковые шипы и нижний кристалл',pixels:[1200,1200],displayMax:600},
+ {src:'details/hires/011-Ruby-04.webp',label:'Удлинённый стальной шип',pixels:[1200,1200],displayMax:600}
+];
 function macroFrames(x){
+ // Native-resolution, rotated crops of this exact approved Ruby photograph.
+ if(x.id==='OBJECT.011'&&x.img==='https://object00x.github.io/MaceLongRuby.png')return rubyApprovedFrames.map(f=>({...f,kind:'detail',approvedFull:true}));
  const supplied=approvedFiveFrames(x);if(supplied)return supplied;
  if(spineSource(x))return spineDetailFrames.map(f=>({...f,rect:[0,0,1,1],stageRect:[0,0,1,1],kind:'detail'}));
  const auditedExtra={'OMI.015':'Omi015.PNG','OMI.016':'Omi016.PNG','OMI.017':'Omi017.PNG','OMI.018':'Omi018.PNG'};
@@ -162,7 +171,7 @@ function frameElement(x,f,mode='thumb'){
  const im=imgFor(x,f.src,f.kind==='detail'||f.kind==='extra'?'no-mask':'');
  im.alt=x.name+' / '+f.label;im.draggable=false;
  if(!rect){
-  if(f.approvedFull){host.classList.add('approved-macro');im.style.padding='0';im.style.maxWidth=f.pixels[0]+'px';im.style.maxHeight=f.pixels[1]+'px';im.style.margin='auto'}
+  if(f.approvedFull){host.classList.add('approved-macro');im.style.padding='0';im.style.maxWidth=(f.displayMax||f.pixels[0])+'px';im.style.maxHeight=(f.displayMax||f.pixels[1])+'px';im.style.margin='auto'}
   host.append(im);return host
  }
  const [cx,cy,w,h]=rect;
