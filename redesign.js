@@ -158,6 +158,9 @@ const finalDetailArchives={
 const mercurySource=x=>x.id==='OBJECT.014'&&x.img==='https://object00x.github.io/details/mercury/00-Mercury.webp';
 const mercuryLabels=['Конго и крепление','Гранёное стекло','Стальные бусины','Каскад цепей'];
 function macroFrames(x){
+ // VIOLET DROP: the author's four full-resolution views of this exact listing.
+ if(x.id==='SE.002'&&x.img===originalItems.find(v=>v.id===x.id)?.img)return ['Конго и крепления','Барочный жемчуг и плетение','Стекло и шипы','Каскад цепей'].map((label,i)=>({src:'details/violet-1254/Details-'+pad(i+1)+'.webp',label,kind:'detail',pixels:[1254,1254],displayMax:627,approvedFull:true}));
+
  if(mercurySource(x))return mercuryLabels.map((label,i)=>({src:'details/mercury/'+pad(i+1)+'-Mercury.webp',label,kind:'detail',pixels:[1254,1254],displayMax:627,approvedFull:true}));
 
  // User-supplied full-resolution macro references, scoped to their exact catalogue source.
