@@ -402,3 +402,17 @@ img[src="https://object00x.github.io/SpineDrop.png"]:not(.no-mask){
  #detail .product-sections{margin-top:0}
 }
 @media(max-width:360px){#detail .image-tabs button{letter-spacing:.09em}}
+
+/* MERCURY annotations share one square coordinate system with the supplied photo. */
+#detail .mercury-map .mercury-plate,#detail .mercury-dimensions .mercury-plate{position:relative;display:block;overflow:hidden}
+#detail .mercury-plate img.mercury-map-img{position:absolute;inset:auto;top:3%;left:-12.5%;width:80%;height:80%;object-fit:contain;max-width:none;max-height:none}
+#detail .mercury-plate img.mercury-dim-img{position:absolute;inset:auto;top:4%;left:7%;width:86%;height:86%;object-fit:contain;max-width:none;max-height:none}
+#detail .mercury-plate .mercury-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#detail .mercury-plate .mercury-lines path{fill:none;stroke:#515156;stroke-width:.2}
+#detail .mercury-plate .mercury-lines path.faint{stroke:#a8a7aa;stroke-width:.14}
+#detail .mercury-plate .mercury-lines circle{fill:#515156}
+#detail .mercury-plate .mercury-lines g.active path{stroke:#111;stroke-width:.32}
+#detail .mercury-plate .mercury-pin{position:absolute;left:58%;right:1%;transform:translateY(-50%);border:0;background:transparent;color:var(--ink);text-align:left;padding:5px 0;font:400 clamp(9px,2.4cqw,14px)/1.2 Arial,sans-serif;cursor:pointer}
+#detail .mercury-plate .mercury-pin[aria-pressed=true]{font-weight:600}
+#detail .mercury-caption{position:absolute;left:4%;right:4%;bottom:3%;height:9%;display:grid;place-items:center;text-align:center;background:var(--fog);font:400 clamp(10px,2.5cqw,13px)/1.2 Arial,sans-serif}
+#detail .mercury-dim{position:absolute;transform:translate(-50%,-50%);font:400 clamp(11px,3cqw,16px)/1.2 var(--mono);white-space:nowrap;background:var(--fog);padding:3px 4px;color:var(--ink)}
