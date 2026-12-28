@@ -145,7 +145,15 @@ const rubyApprovedFrames=[
  {src:'details/hires/011-Ruby-03.webp',label:'Боковые шипы и нижний кристалл',pixels:[1200,1200],displayMax:600},
  {src:'details/hires/011-Ruby-04.webp',label:'Удлинённый стальной шип',pixels:[1200,1200],displayMax:600}
 ];
+const graphiteApprovedFrames=[
+ {src:'details/graphite/OBJECT.012-Graphite-01.webp',label:'Оба кристалла GRAPHITE'},
+ {src:'details/graphite/OBJECT.012-Graphite-02.webp',label:'Верхний кристалл и соединительное кольцо'},
+ {src:'details/graphite/OBJECT.012-Graphite-03.webp',label:'Жемчужина, плетение и шипы'},
+ {src:'details/graphite/OBJECT.012-Graphite-04.webp',label:'Нижний кристалл и крепление подвески'}
+];
 function macroFrames(x){
+ // Author-supplied GRAPHITE detail archive, losslessly encoded at full original resolution.
+ if(x.id==='OBJECT.012'&&x.img==='https://object00x.github.io/MaceLongGraphite.png')return graphiteApprovedFrames.map(f=>({...f,kind:'detail',pixels:[1254,1254],displayMax:627,approvedFull:true}));
  // Native-resolution, rotated crops of this exact approved Ruby photograph.
  if(x.id==='OBJECT.011'&&x.img==='https://object00x.github.io/MaceLongRuby.png')return rubyApprovedFrames.map(f=>({...f,kind:'detail',approvedFull:true}));
  const supplied=approvedFiveFrames(x);if(supplied)return supplied;
