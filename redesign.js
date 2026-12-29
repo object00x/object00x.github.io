@@ -158,6 +158,9 @@ const finalDetailArchives={
 const mercurySource=x=>x.id==='OBJECT.014'&&x.img==='https://object00x.github.io/details/mercury/00-Mercury.webp';
 const mercuryLabels=['Конго и крепление','Гранёное стекло','Стальные бусины','Каскад цепей'];
 function macroFrames(x){
+ // ECLIPSE DROP: four author-supplied macro views, exact catalogue source only.
+ if(x.id==='SE.005'&&x.img===originalItems.find(v=>v.id===x.id)?.img)return ['Конго и крепления','Гранёное стекло и жемчуг','Цепи и шипы','Нижние подвески'].map((label,i)=>({src:'details/eclipse-1254/SE.005-Eclipse-'+pad(i+1)+'.webp',label,kind:'detail',pixels:[1254,1254],displayMax:627,approvedFull:true}));
+
  // VIOLET DROP: the author's four full-resolution views of this exact listing.
  if(x.id==='SE.002'&&x.img===originalItems.find(v=>v.id===x.id)?.img)return ['Конго и крепления','Барочный жемчуг и плетение','Стекло и шипы','Каскад цепей'].map((label,i)=>({src:'details/violet-1254/Details-'+pad(i+1)+'.webp',label,kind:'detail',pixels:[1254,1254],displayMax:627,approvedFull:true}));
 
