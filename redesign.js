@@ -160,6 +160,9 @@ const mercuryLabels=['Конго и крепление','Гранёное сте
 const vesperSource=x=>x.id==='OBJECT.015'&&x.img==='https://object00x.github.io/details/vesper/00-Vesper.webp';
 const vesperFrames=[['01-congo','Конго'],['02-star','Звезда с кристаллом'],['03-link','Крепление капли'],['04-drop','Огранка капли']];
 function macroFrames(x){
+ // CRYSTAL CASCADE: author-provided replacement, scoped to this exact main image.
+ if(x.id==='OBJECT.009'&&x.img==='https://object00x.github.io/details/crystal-cascade-v2/00-Crystal-Cascade.webp')return [['01-hoop','Конго и крепления'],['02-upper','Верхние кристаллы'],['03-center','Кристаллы и цепи'],['04-drops','Нижние гранёные капли']].map(([file,label])=>({src:'details/crystal-cascade-v2/'+file+'.webp',label,kind:'detail',pixels:[1254,1254],displayMax:627,approvedFull:true}));
+
  if(vesperSource(x))return vesperFrames.map(([file,label])=>({src:'details/vesper/'+file+'.webp',label,kind:'detail',pixels:[1254,1254],displayMax:627,approvedFull:true}));
  // ECLIPSE DROP: four author-supplied macro views, exact catalogue source only.
  if(x.id==='SE.005'&&x.img===originalItems.find(v=>v.id===x.id)?.img)return ['Конго и крепления','Гранёное стекло и жемчуг','Цепи и шипы','Нижние подвески'].map((label,i)=>({src:'details/eclipse-1254/SE.005-Eclipse-'+pad(i+1)+'.webp',label,kind:'detail',pixels:[1254,1254],displayMax:627,approvedFull:true}));
