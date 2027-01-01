@@ -157,7 +157,10 @@ const finalDetailArchives={
 };
 const mercurySource=x=>x.id==='OBJECT.014'&&x.img==='https://object00x.github.io/details/mercury/00-Mercury.webp';
 const mercuryLabels=['Конго и крепление','Гранёное стекло','Стальные бусины','Каскад цепей'];
+const vesperSource=x=>x.id==='OBJECT.015'&&x.img==='https://object00x.github.io/details/vesper/00-Vesper.webp';
+const vesperFrames=[['01-congo','Конго'],['02-star','Звезда с кристаллом'],['03-link','Крепление капли'],['04-drop','Огранка капли']];
 function macroFrames(x){
+ if(vesperSource(x))return vesperFrames.map(([file,label])=>({src:'details/vesper/'+file+'.webp',label,kind:'detail',pixels:[1254,1254],displayMax:627,approvedFull:true}));
  // ECLIPSE DROP: four author-supplied macro views, exact catalogue source only.
  if(x.id==='SE.005'&&x.img===originalItems.find(v=>v.id===x.id)?.img)return ['Конго и крепления','Гранёное стекло и жемчуг','Цепи и шипы','Нижние подвески'].map((label,i)=>({src:'details/eclipse-1254/SE.005-Eclipse-'+pad(i+1)+'.webp',label,kind:'detail',pixels:[1254,1254],displayMax:627,approvedFull:true}));
 
@@ -329,8 +332,34 @@ function mercuryAnatomyPanel(x,box){
   g.classList.toggle('active',i===0);b.onclick=()=>{field.querySelectorAll('.mercury-pin').forEach(p=>p.setAttribute('aria-pressed',String(p===b)));svg.querySelectorAll('g').forEach(p=>p.classList.toggle('active',p===g));note.textContent=copy};field.append(b)
  });return box
 }
+function vesperAnatomyPanel(x,box){
+ box.classList.add('mercury-map','vesper-map');
+ const field=document.createElement('div');field.className='plate mercury-plate';box.append(field);
+ field.append(imgFor(x,frontPhoto(x),'mercury-map-img'));
+ const svg=mercurySvg();svg.classList.add('mercury-lines');field.append(svg);
+ const points=[[49.6,16,16,'01 / КОНГО','Застёжка конго'],[55,27.2,32,'02 / КРЕПЛЕНИЕ','Соединительное кольцо'],[50,46,49,'03 / ЗВЕЗДА','Четырёхлучевая звезда с прозрачным кристаллом'],[50,75,72,'04 / КАПЛЯ','Подвижная гранёная капля сливового оттенка']];
+ const note=document.createElement('div');note.className='mercury-caption';note.setAttribute('aria-live','polite');note.textContent=points[0][4];field.append(note);
+ points.forEach(([px,py,ly,title,copy],i)=>{
+  const ax=27.5+(px-50)*.8*1122/1402,ay=3+py*.8;
+  const g=document.createElementNS(svg.namespaceURI,'g'),line=document.createElementNS(svg.namespaceURI,'path');line.setAttribute('d','M'+ax+' '+ay+' H48 L54 '+ly+' H57');g.append(line);
+  const dot=document.createElementNS(svg.namespaceURI,'circle');dot.setAttribute('cx',ax);dot.setAttribute('cy',ay);dot.setAttribute('r','.55');g.append(dot);svg.append(g);
+  const b=document.createElement('button');b.type='button';b.className='mercury-pin';b.style.top=ly+'%';b.textContent=title;b.setAttribute('aria-pressed',String(i===0));
+  g.classList.toggle('active',i===0);b.onclick=()=>{field.querySelectorAll('.mercury-pin').forEach(p=>p.setAttribute('aria-pressed',String(p===b)));svg.querySelectorAll('g').forEach(p=>p.classList.toggle('active',p===g));note.textContent=copy};field.append(b)
+ });return box
+}
+function vesperDimensionsPanel(x,box){
+ box.classList.add('dimensions','mercury-dimensions');
+ const field=document.createElement('div');field.className='plate mercury-plate';field.append(imgFor(x,frontPhoto(x),'mercury-dim-img'));box.append(field);
+ const svg=mercurySvg();svg.classList.add('mercury-lines');
+ const px=u=>50+(u-561)*86/1402,py=v=>4+v*86/1402;
+ const left=px(433),right=px(689),top=py(109),bottom=py(1209),mid=92;
+ svg.innerHTML='<path class="faint" d="M20 '+top+'H'+px(553)+' M20 '+bottom+'H'+px(560)+' M'+left+' '+py(644)+'V'+mid+' M'+right+' '+py(644)+'V'+mid+'"/><path d="M20 '+top+'V'+bottom+' M18.5 '+top+'h3 M18.5 '+bottom+'h3 M'+left+' '+mid+'H'+right+' M'+left+' '+(mid-1.5)+'v3 M'+right+' '+(mid-1.5)+'v3"/>';field.append(svg);
+ const label=(cl,u,v,value,aria)=>{const d=document.createElement('span');d.className='mercury-dim '+cl;d.style.left=u+'%';d.style.top=v+'%';d.textContent=value;d.setAttribute('aria-label',aria+' '+value);field.append(d)};
+ label('length',20,48,x.length||'60 мм','Длина');label('width',50,92,x.width||'20 мм','Ширина');return box
+}
 function anatomyPanel(x){
  const box=document.createElement('div');box.className='diagram-box anatomy-box';
+ if(vesperSource(x))return vesperAnatomyPanel(x,box);
  if(mercurySource(x))return mercuryAnatomyPanel(x,box);
  if(spineSource(x))return spineAnatomyPanel(x,box);
  if(long(x)){drawDimensions(box,imgFor(x,x.img),x,'anatomy');return box}
@@ -378,6 +407,7 @@ function mercuryDimensionsPanel(x,box){
 }
 function dimensionsPanel(x){
  const box=document.createElement('div');box.className='diagram-box dimensions-box';
+ if(vesperSource(x))return vesperDimensionsPanel(x,box);
  if(mercurySource(x))return mercuryDimensionsPanel(x,box);
  if(spineSource(x))return spineDimensionsPanel(x,box);
  if(long(x)){drawDimensions(box,imgFor(x,x.img),x,'dimensions');return box}

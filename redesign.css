@@ -416,3 +416,10 @@ img[src="https://object00x.github.io/SpineDrop.png"]:not(.no-mask){
 #detail .mercury-plate .mercury-pin[aria-pressed=true]{font-weight:600}
 #detail .mercury-caption{position:absolute;left:4%;right:4%;bottom:3%;height:9%;display:grid;place-items:center;text-align:center;background:var(--fog);font:400 clamp(10px,2.5cqw,13px)/1.2 Arial,sans-serif}
 #detail .mercury-dim{position:absolute;transform:translate(-50%,-50%);font:400 clamp(11px,3cqw,16px)/1.2 var(--mono);white-space:nowrap;background:var(--fog);padding:3px 4px;color:var(--ink)}
+
+/* VESPER DROP: presentation-only matte; the supplied RGB image stays intact. */
+img[src="https://object00x.github.io/details/vesper/00-Vesper.webp"]:not(.no-mask){
+ -webkit-mask-image:url("details/vesper/main-mask.png");mask-image:url("details/vesper/main-mask.png");
+ -webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+ -webkit-mask-position:center;mask-position:center;mask-mode:alpha;
+}
