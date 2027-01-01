@@ -423,3 +423,11 @@ img[src="https://object00x.github.io/details/vesper/00-Vesper.webp"]:not(.no-mas
  -webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
  -webkit-mask-position:center;mask-position:center;mask-mode:alpha;
 }
+
+/* Keep the existing faceted color controls by the model title on phones only. */
+@media(max-width:820px){
+ #detail .redesign-info:has(.color-block){grid-template-areas:"category category" "sku sku" "name name" "colors colors" "price action" "description description"}
+ #detail .redesign-info .color-block{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 0 6px;min-width:0}
+ #detail .redesign-info .color-title{flex:0 1 auto;max-width:76px}
+ #detail .redesign-info .colors{margin:0;gap:clamp(4px,2.4vw,12px);flex:none;min-width:0}
+}
