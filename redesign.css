@@ -438,3 +438,10 @@ img[src="https://object00x.github.io/details/crystal-cascade-v2/00-Crystal-Casca
  -webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
  -webkit-mask-position:center;mask-position:center;mask-mode:alpha;
 }
+
+/* VEIL DROP: separate matte, retaining the exact supplied RGB pixel values. */
+img[src="https://object00x.github.io/details/veil-v2/00-VEIL.webp"]:not(.no-mask){
+ -webkit-mask-image:url("details/veil-v2/main-mask.png");mask-image:url("details/veil-v2/main-mask.png");
+ -webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+ -webkit-mask-position:center;mask-position:center;mask-mode:alpha;
+}

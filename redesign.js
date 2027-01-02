@@ -160,10 +160,13 @@ const mercurySource=x=>x.id==='OBJECT.014'&&x.img==='https://object00x.github.io
 const mercuryLabels=['Конго и крепление','Гранёное стекло','Стальные бусины','Каскад цепей'];
 const vesperSource=x=>x.id==='OBJECT.015'&&x.img==='https://object00x.github.io/details/vesper/00-Vesper.webp';
 const vesperFrames=[['01-congo','Конго'],['02-star','Звезда с кристаллом'],['03-link','Крепление капли'],['04-drop','Огранка капли']];
-const veilSource=x=>x.id==='OBJECT.002'&&x.img==='https://object00x.github.io/details/veil/00-VEIL-real.webp';
+const veilV2=x=>x.id==='OBJECT.002'&&x.img==='https://object00x.github.io/details/veil-v2/00-VEIL.webp';
+const veilSource=x=>veilV2(x)||(x.id==='OBJECT.002'&&x.img==='https://object00x.github.io/details/veil/00-VEIL-real.webp');
 const veilFrames=[['01','Огранка кристалла и цепи',360],['02','Крепление подвески',320],['03','Кристалл в каскаде цепей',340],['04','Фактура и концы цепей',348]];
 function macroFrames(x){
- if(veilSource(x))return veilFrames.map(([n,label,size])=>({src:'details/veil/VEIL-DROP-'+n+'.jpg',label,kind:'detail',pixels:[size,size],displayMax:size,approvedFull:true}));
+ // Author explicitly approved these enhanced visualizations; retain original crops in the archive.
+ if(x.id==='OBJECT.001'&&x.img===originalItems.find(v=>v.id===x.id)?.img)return [['01-crystal','Конго и прозрачный кристалл'],['02-weave','Центральная сфера и плетение'],['03-spikes','Боковые шипы и кольца'],['04-point','Удлинённый нижний шип']].map(([n,label])=>({src:'details/mace-1254/'+n+'.jpg',label,kind:'detail',pixels:[1254,1254],displayMax:627,approvedFull:true}));
+ if(veilSource(x))return veilFrames.map(([n,label])=>({src:'details/veil-v2/VEIL-DROP-'+n+'.webp',label,kind:'detail',pixels:[1254,1254],displayMax:627,approvedFull:true}));
  // CRYSTAL CASCADE: author-provided replacement, scoped to this exact main image.
  if(x.id==='OBJECT.009'&&x.img==='https://object00x.github.io/details/crystal-cascade-v2/00-Crystal-Cascade.webp')return [['01-hoop','Конго и крепления'],['02-upper','Верхние кристаллы'],['03-center','Кристаллы и цепи'],['04-drops','Нижние гранёные капли']].map(([file,label])=>({src:'details/crystal-cascade-v2/'+file+'.webp',label,kind:'detail',pixels:[1254,1254],displayMax:627,approvedFull:true}));
 
@@ -369,10 +372,10 @@ function veilAnatomyPanel(x,box){
  const field=document.createElement('div');field.className='plate mercury-plate';box.append(field);
  field.append(imgFor(x,frontPhoto(x),'mercury-map-img'));
  const svg=mercurySvg();svg.classList.add('mercury-lines');field.append(svg);
- const points=[[50,13,15,'01 / КРЕПЛЕНИЕ','Соединительное крепление подвески'],[49,31,37,'02 / КРИСТАЛЛ','Удлинённый гранёный кристалл'],[28,56,62,'03 / ЦЕПИ','Подвижные цепи разной длины']];
+ const points=veilV2(x)?[[50.2,15.2,16,'01 / КРЕПЛЕНИЕ','Соединительное крепление подвески'],[50.1,34,40,'02 / КРИСТАЛЛ','Удлинённый гранёный кристалл'],[45.3,60,64,'03 / ЦЕПИ','Подвижные цепи разной длины']]:[[50,13,15,'01 / КРЕПЛЕНИЕ','Соединительное крепление подвески'],[49,31,37,'02 / КРИСТАЛЛ','Удлинённый гранёный кристалл'],[28,56,62,'03 / ЦЕПИ','Подвижные цепи разной длины']];
  const note=document.createElement('div');note.className='mercury-caption';note.setAttribute('aria-live','polite');note.textContent=points[0][4];field.append(note);
  points.forEach(([px,py,ly,title,copy],i)=>{
-  const ax=27.5+(px-50)*.8*380/1370,ay=3+py*.8;
+  const ax=27.5+(px-50)*.8*(veilV2(x)?1122/1402:380/1370),ay=3+py*.8;
   const g=document.createElementNS(svg.namespaceURI,'g'),line=document.createElementNS(svg.namespaceURI,'path');line.setAttribute('d','M'+ax+' '+ay+' H48 L54 '+ly+' H57');g.append(line);
   const dot=document.createElementNS(svg.namespaceURI,'circle');dot.setAttribute('cx',ax);dot.setAttribute('cy',ay);dot.setAttribute('r','.55');g.append(dot);svg.append(g);
   const b=document.createElement('button');b.type='button';b.className='mercury-pin';b.style.top=ly+'%';b.textContent=title;b.setAttribute('aria-pressed',String(i===0));
